@@ -30,15 +30,32 @@ const env = process.env;
 const bool = (value, fallback = false) =>
   value === undefined ? fallback : /^(1|true|yes|on)$/i.test(String(value));
 
+const port = Number(env.PORT || 4000);
+const localDatabasePath = path.resolve(root, env.DATABASE_PATH || "data/billing.db");
+const tursoUrl = (env.TURSO_DATABASE_URL || "").trim();
+const tursoAuthToken = (env.TURSO_AUTH_TOKEN || "").trim();
+const localFileUrl = `file:${localDatabasePath.replace(/\\/g, "/")}`;
+const databaseUrl = tursoUrl || localFileUrl;
+const publicBaseUrl = (
+  env.PUBLIC_BASE_URL ||
+  env.RENDER_EXTERNAL_URL ||
+  `http://localhost:${port}`
+).replace(/\/$/, "");
+
 export const config = {
   root,
-  port: Number(env.PORT || 4000),
-  databasePath: path.resolve(root, env.DATABASE_PATH || "data/billing.db"),
+  port,
+  // When TURSO_DATABASE_URL is set the app talks to Turso cloud; otherwise a local SQLite file.
+  databasePath: localDatabasePath,
+  databaseUrl,
+  tursoAuthToken,
+  usingTurso: Boolean(tursoUrl && !tursoUrl.toLowerCase().startsWith("file:")),
+  usingLocalFile: !tursoUrl || tursoUrl.toLowerCase().startsWith("file:"),
   adminPassword: env.ADMIN_PASSWORD || "admin123",
   usingDefaultPassword: !env.ADMIN_PASSWORD,
   sessionSecret: env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
   usingEphemeralSecret: !env.SESSION_SECRET,
-  publicBaseUrl: (env.PUBLIC_BASE_URL || `http://localhost:${env.PORT || 4000}`).replace(/\/$/, ""),
+  publicBaseUrl,
   corsOrigin: env.CORS_ORIGIN || "",
   currency: env.CURRENCY || "INR",
   testMode: bool(env.PAYMENTS_TEST_MODE, false),

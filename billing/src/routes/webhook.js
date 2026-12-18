@@ -5,7 +5,7 @@ import { findPendingOrder, processPaidOrder } from "../services.js";
 
 const router = express.Router();
 
-router.post("/razorpay", express.raw({ type: "*/*" }), (req, res) => {
+router.post("/razorpay", express.raw({ type: "*/*" }), async (req, res) => {
   if (!config.razorpay.webhookSecret) {
     return res.status(503).json({ error: "Webhook secret is not configured" });
   }
@@ -37,9 +37,9 @@ router.post("/razorpay", express.raw({ type: "*/*" }), (req, res) => {
       payment?.id &&
       payment?.status !== "failed" &&
       orderId &&
-      findPendingOrder(orderId)
+      (await findPendingOrder(orderId))
     ) {
-      processPaidOrder({
+      await processPaidOrder({
         orderId,
         paymentId: payment.id,
         method: payment.method || "razorpay",

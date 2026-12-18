@@ -2,11 +2,7 @@ import express from "express";
 import { config, razorpayConfigured } from "../config.js";
 import { db } from "../db.js";
 import { requireAdmin } from "../auth.js";
-import {
-  addDays,
-  HttpError,
-  nowIso,
-} from "../util.js";
+import { addDays, HttpError, nowIso } from "../util.js";
 import {
   createSubscription,
   getOrCreateCustomer,
@@ -89,56 +85,13 @@ router.get("/config", (req, res) => {
   });
 });
 
-router.get("/overview", (req, res) => {
+router.get("/overview", async (req, res) => {
   const now = nowIso();
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
-
-  const stats = {
-    customers: db.prepare("SELECT COUNT(*) AS count FROM customers").get().count,
-    active_subscriptions: db
-      .prepare("SELECT COUNT(*) AS count FROM subscriptions WHERE status = 'active' AND expires_at > ?")
-      .get(now).count,
-    expiring_7_days: db
-      .prepare(`
-        SELECT COUNT(*) AS count FROM subscriptions
-        WHERE status = 'active' AND expires_at > ? AND expires_at <= ?
-      `)
-      .get(now, addDays(now, 7)).count,
-    active_licenses: db
-      .prepare("SELECT COUNT(*) AS count FROM licenses WHERE status = 'active' AND expires_at > ?")
-      .get(now).count,
-    revenue_paise: db
-      .prepare("SELECT COALESCE(SUM(amount_paise), 0) AS total FROM payments WHERE status = 'paid'")
-      .get().total,
-    month_revenue_paise: db
-      .prepare(`
-        SELECT COALESCE(SUM(amount_paise), 0) AS total FROM payments
-        WHERE status = 'paid' AND paid_at >= ?
-      `)
-      .get(monthStart.toISOString()).total,
-  };
-
-  const recentPayments = db
-    .prepare(`
-      SELECT p.*, c.name AS customer_name, pl.name AS plan_name
-      FROM payments p
-      LEFT JOIN customers c ON c.id = p.customer_id
-      LEFT JOIN plans pl ON pl.id = p.plan_id
-      ORDER BY p.id DESC LIMIT 8
-    `)
-    .all();
-
-  const expiring = db
-    .prepare(`
-      SELECT s.*, c.name AS customer_name, c.phone AS customer_phone
-      FROM subscriptions s
-      JOIN customers c ON c.id = s.customer_id
-      WHERE s.status = 'active' AND s.expires_at > ? AND s.expires_at <= ?
-      ORDER BY s.expires_at ASC LIMIT 8
-    `)
-    .all(now, addDays(now, 14));
+  const soon = addDays(now, 7);
+  const twoWeeks = addDays(now, 14);
 
   const series = [];
   const today = new Date();
@@ -150,34 +103,102 @@ router.get("/overview", (req, res) => {
       amount_paise: 0,
     });
   }
+  const seriesStart = `${series[0].key}-01T00:00:00.000Z`;
+
+  const [
+    customersCount,
+    activeSubsCount,
+    expiring7Count,
+    activeLicensesCount,
+    revenueRow,
+    monthRevenueRow,
+    recentPayments,
+    expiring,
+    paidRows,
+  ] = await Promise.all([
+    db.get("SELECT COUNT(*) AS count FROM customers"),
+    db.get(
+      "SELECT COUNT(*) AS count FROM subscriptions WHERE status = 'active' AND expires_at > ?",
+      [now],
+    ),
+    db.get(
+      `
+        SELECT COUNT(*) AS count FROM subscriptions
+        WHERE status = 'active' AND expires_at > ? AND expires_at <= ?
+      `,
+      [now, soon],
+    ),
+    db.get(
+      "SELECT COUNT(*) AS count FROM licenses WHERE status = 'active' AND expires_at > ?",
+      [now],
+    ),
+    db.get("SELECT COALESCE(SUM(amount_paise), 0) AS total FROM payments WHERE status = 'paid'"),
+    db.get(
+      `
+        SELECT COALESCE(SUM(amount_paise), 0) AS total FROM payments
+        WHERE status = 'paid' AND paid_at >= ?
+      `,
+      [monthStart.toISOString()],
+    ),
+    db.all(
+      `
+      SELECT p.*, c.name AS customer_name, pl.name AS plan_name
+      FROM payments p
+      LEFT JOIN customers c ON c.id = p.customer_id
+      LEFT JOIN plans pl ON pl.id = p.plan_id
+      ORDER BY p.id DESC LIMIT 8
+    `,
+    ),
+    db.all(
+      `
+      SELECT s.*, c.name AS customer_name, c.phone AS customer_phone
+      FROM subscriptions s
+      JOIN customers c ON c.id = s.customer_id
+      WHERE s.status = 'active' AND s.expires_at > ? AND s.expires_at <= ?
+      ORDER BY s.expires_at ASC LIMIT 8
+    `,
+      [now, twoWeeks],
+    ),
+    db.all(
+      "SELECT amount_paise, paid_at FROM payments WHERE status = 'paid' AND paid_at >= ?",
+      [seriesStart],
+    ),
+  ]);
+
+  const stats = {
+    customers: Number(customersCount?.count ?? 0),
+    active_subscriptions: Number(activeSubsCount?.count ?? 0),
+    expiring_7_days: Number(expiring7Count?.count ?? 0),
+    active_licenses: Number(activeLicensesCount?.count ?? 0),
+    revenue_paise: Number(revenueRow?.total ?? 0),
+    month_revenue_paise: Number(monthRevenueRow?.total ?? 0),
+  };
+
   const seriesMap = new Map(series.map((item) => [item.key, item]));
-  const paidRows = db
-    .prepare("SELECT amount_paise, paid_at FROM payments WHERE status = 'paid' AND paid_at >= ?")
-    .all(`${series[0].key}-01T00:00:00.000Z`);
   for (const payment of paidRows) {
     const item = seriesMap.get(String(payment.paid_at).slice(0, 7));
-    if (item) item.amount_paise += payment.amount_paise;
+    if (item) item.amount_paise += Number(payment.amount_paise);
   }
 
   res.json({ stats, recent_payments: recentPayments, expiring, revenue_series: series });
 });
 
-router.get("/plans", (req, res) => {
-  const rows = db.prepare("SELECT * FROM plans ORDER BY sort_order ASC, duration_days ASC").all();
+router.get("/plans", async (req, res) => {
+  const rows = await db.all("SELECT * FROM plans ORDER BY sort_order ASC, duration_days ASC");
   res.json({ plans: rows.map(serializePlan) });
 });
 
-router.post("/plans", (req, res) => {
+router.post("/plans", async (req, res) => {
   const input = planInput(req.body);
   const now = nowIso();
-  const info = db
-    .prepare(`
+  const info = await db.run(
+    `
       INSERT INTO plans
         (name, tagline, duration_days, price_paise, features, active, popular, sort_order,
          created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
+    `,
+    [
       input.name,
       input.tagline,
       input.durationDays,
@@ -188,47 +209,55 @@ router.post("/plans", (req, res) => {
       input.sortOrder,
       now,
       now,
-    );
-  const row = db.prepare("SELECT * FROM plans WHERE id = ?").get(info.lastInsertRowid);
+    ],
+  );
+  const row = await db.get("SELECT * FROM plans WHERE id = ?", [info.lastInsertRowid]);
   res.status(201).json({ plan: serializePlan(row) });
 });
 
-router.put("/plans/:id", (req, res) => {
-  const existing = db.prepare("SELECT * FROM plans WHERE id = ?").get(req.params.id);
+router.put("/plans/:id", async (req, res) => {
+  const existing = await db.get("SELECT * FROM plans WHERE id = ?", [req.params.id]);
   if (!existing) throw new HttpError(404, "Plan not found");
   const input = planInput(req.body, existing);
-  db.prepare(`
+  await db.run(
+    `
     UPDATE plans
     SET name = ?, tagline = ?, duration_days = ?, price_paise = ?, features = ?,
         active = ?, popular = ?, sort_order = ?, updated_at = ?
     WHERE id = ?
-  `).run(
-    input.name,
-    input.tagline,
-    input.durationDays,
-    input.pricePaise,
-    input.features,
-    input.active,
-    input.popular,
-    input.sortOrder,
-    nowIso(),
-    existing.id,
+  `,
+    [
+      input.name,
+      input.tagline,
+      input.durationDays,
+      input.pricePaise,
+      input.features,
+      input.active,
+      input.popular,
+      input.sortOrder,
+      nowIso(),
+      existing.id,
+    ],
   );
-  res.json({ plan: serializePlan(db.prepare("SELECT * FROM plans WHERE id = ?").get(existing.id)) });
+  const plan = await db.get("SELECT * FROM plans WHERE id = ?", [existing.id]);
+  res.json({ plan: serializePlan(plan) });
 });
 
-router.delete("/plans/:id", (req, res) => {
-  const existing = db.prepare("SELECT * FROM plans WHERE id = ?").get(req.params.id);
+router.delete("/plans/:id", async (req, res) => {
+  const existing = await db.get("SELECT * FROM plans WHERE id = ?", [req.params.id]);
   if (!existing) throw new HttpError(404, "Plan not found");
-  db.prepare("UPDATE plans SET active = 0, updated_at = ? WHERE id = ?").run(nowIso(), existing.id);
+  await db.run("UPDATE plans SET active = 0, updated_at = ? WHERE id = ?", [
+    nowIso(),
+    existing.id,
+  ]);
   res.json({ ok: true });
 });
 
-router.get("/customers", (req, res) => {
+router.get("/customers", async (req, res) => {
   const search = String(req.query.q || "").trim().toLowerCase();
   const like = `%${search}%`;
-  const rows = db
-    .prepare(`
+  const rows = await db.all(
+    `
       SELECT c.*,
         (SELECT MAX(s.expires_at) FROM subscriptions s
           WHERE s.customer_id = c.id AND s.status = 'active') AS latest_expiry,
@@ -241,13 +270,14 @@ router.get("/customers", (req, res) => {
              OR COALESCE(c.phone, '') LIKE ?)
       ORDER BY c.id DESC
       LIMIT 500
-    `)
-    .all(nowIso(), search, like, like, like);
+    `,
+    [nowIso(), search, like, like, like],
+  );
   res.json({ customers: rows });
 });
 
-router.post("/customers", (req, res) => {
-  const customer = getOrCreateCustomer({
+router.post("/customers", async (req, res) => {
+  const customer = await getOrCreateCustomer({
     name: req.body?.name,
     email: req.body?.email,
     phone: req.body?.phone,
@@ -256,28 +286,29 @@ router.post("/customers", (req, res) => {
   res.status(201).json({ customer });
 });
 
-router.get("/customers/:id", (req, res) => {
-  const customer = db.prepare("SELECT * FROM customers WHERE id = ?").get(req.params.id);
+router.get("/customers/:id", async (req, res) => {
+  const customer = await db.get("SELECT * FROM customers WHERE id = ?", [req.params.id]);
   if (!customer) throw new HttpError(404, "Customer not found");
 
-  const subscriptions = db
-    .prepare("SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY id DESC")
-    .all(customer.id);
-  const payments = db
-    .prepare("SELECT * FROM payments WHERE customer_id = ? ORDER BY id DESC")
-    .all(customer.id);
-  const licenses = db
-    .prepare("SELECT * FROM licenses WHERE customer_id = ? ORDER BY id DESC")
-    .all(customer.id)
-    .map(licenseWithComputed);
+  const subscriptions = await db.all(
+    "SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY id DESC",
+    [customer.id],
+  );
+  const payments = await db.all(
+    "SELECT * FROM payments WHERE customer_id = ? ORDER BY id DESC",
+    [customer.id],
+  );
+  const licenses = (
+    await db.all("SELECT * FROM licenses WHERE customer_id = ? ORDER BY id DESC", [customer.id])
+  ).map(licenseWithComputed);
 
   res.json({ customer, subscriptions, payments, licenses });
 });
 
-router.get("/subscriptions", (req, res) => {
+router.get("/subscriptions", async (req, res) => {
   const now = nowIso();
-  const rows = db
-    .prepare(`
+  const rows = await db.all(
+    `
       SELECT s.*, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
         CASE
           WHEN s.status = 'cancelled' THEN 'cancelled'
@@ -288,21 +319,22 @@ router.get("/subscriptions", (req, res) => {
       JOIN customers c ON c.id = s.customer_id
       ORDER BY s.id DESC
       LIMIT 1000
-    `)
-    .all(now);
+    `,
+    [now],
+  );
   const status = String(req.query.status || "").trim();
   res.json({
     subscriptions: status ? rows.filter((row) => row.computed_status === status) : rows,
   });
 });
 
-router.post("/subscriptions", (req, res) => {
-  const customer = db
-    .prepare("SELECT * FROM customers WHERE id = ?")
-    .get(req.body?.customer_id);
+router.post("/subscriptions", async (req, res) => {
+  const customer = await db.get("SELECT * FROM customers WHERE id = ?", [
+    req.body?.customer_id,
+  ]);
   if (!customer) throw new HttpError(404, "Customer not found");
 
-  const plan = db.prepare("SELECT * FROM plans WHERE id = ?").get(req.body?.plan_id);
+  const plan = await db.get("SELECT * FROM plans WHERE id = ?", [req.body?.plan_id]);
   if (!plan) throw new HttpError(404, "Plan not found");
 
   const days = Math.round(Number(req.body?.days ?? plan.duration_days));
@@ -321,39 +353,42 @@ router.post("/subscriptions", (req, res) => {
   const recordPayment = req.body?.record_payment !== false;
   const note = String(req.body?.note || "Manual subscription").slice(0, 500);
 
-  const run = db.transaction(() => {
+  const subscription = await db.transaction(async (tx) => {
     let paymentId = null;
     if (recordPayment) {
       const now = nowIso();
-      const info = db
-        .prepare(`
+      const info = await tx.run(
+        `
           INSERT INTO payments
             (customer_id, plan_id, amount_paise, currency, status, method, notes,
              created_at, paid_at)
           VALUES (?, ?, ?, ?, 'paid', 'manual', ?, ?, ?)
-        `)
-        .run(customer.id, plan.id, pricePaise, config.currency, note, now, now);
+        `,
+        [customer.id, plan.id, pricePaise, config.currency, note, now, now],
+      );
       paymentId = Number(info.lastInsertRowid);
     }
 
-    const subscription = createSubscription({
-      customerId: customer.id,
-      plan: effectivePlan,
-      source: "manual",
-      pricePaise,
-      paymentId,
-    });
+    const sub = await createSubscription(
+      {
+        customerId: customer.id,
+        plan: effectivePlan,
+        source: "manual",
+        pricePaise,
+        paymentId,
+      },
+      tx,
+    );
 
     if (paymentId) {
-      db.prepare("UPDATE payments SET subscription_id = ? WHERE id = ?").run(
-        subscription.subscriptionId,
+      await tx.run("UPDATE payments SET subscription_id = ? WHERE id = ?", [
+        sub.subscriptionId,
         paymentId,
-      );
+      ]);
     }
-    return subscription;
+    return sub;
   });
 
-  const subscription = run();
   res.status(201).json({
     ok: true,
     customer,
@@ -362,10 +397,10 @@ router.post("/subscriptions", (req, res) => {
   });
 });
 
-router.post("/subscriptions/:id/extend", (req, res) => {
-  const subscription = db
-    .prepare("SELECT * FROM subscriptions WHERE id = ?")
-    .get(req.params.id);
+router.post("/subscriptions/:id/extend", async (req, res) => {
+  const subscription = await db.get("SELECT * FROM subscriptions WHERE id = ?", [
+    req.params.id,
+  ]);
   if (!subscription) throw new HttpError(404, "Subscription not found");
 
   const days = Math.round(Number(req.body?.days));
@@ -377,45 +412,49 @@ router.post("/subscriptions/:id/extend", (req, res) => {
     new Date(subscription.expires_at) > new Date() ? subscription.expires_at : nowIso();
   const expiresAt = addDays(base, days);
 
-  const run = db.transaction(() => {
-    db.prepare(`
-      UPDATE subscriptions SET expires_at = ?, status = 'active' WHERE id = ?
-    `).run(expiresAt, subscription.id);
-    db.prepare("UPDATE licenses SET expires_at = ? WHERE subscription_id = ?").run(
+  await db.transaction(async (tx) => {
+    await tx.run("UPDATE subscriptions SET expires_at = ?, status = 'active' WHERE id = ?", [
       expiresAt,
       subscription.id,
-    );
+    ]);
+    await tx.run("UPDATE licenses SET expires_at = ? WHERE subscription_id = ?", [
+      expiresAt,
+      subscription.id,
+    ]);
   });
-  run();
 
   res.json({
     ok: true,
     expires_at: expiresAt,
-    subscription: db.prepare("SELECT * FROM subscriptions WHERE id = ?").get(subscription.id),
+    subscription: await db.get("SELECT * FROM subscriptions WHERE id = ?", [subscription.id]),
   });
 });
 
-router.post("/subscriptions/:id/cancel", (req, res) => {
-  const subscription = db
-    .prepare("SELECT * FROM subscriptions WHERE id = ?")
-    .get(req.params.id);
+router.post("/subscriptions/:id/cancel", async (req, res) => {
+  const subscription = await db.get("SELECT * FROM subscriptions WHERE id = ?", [
+    req.params.id,
+  ]);
   if (!subscription) throw new HttpError(404, "Subscription not found");
 
   const now = nowIso();
-  const run = db.transaction(() => {
-    db.prepare("UPDATE subscriptions SET status = 'cancelled' WHERE id = ?").run(subscription.id);
-    db.prepare(`
+  await db.transaction(async (tx) => {
+    await tx.run("UPDATE subscriptions SET status = 'cancelled' WHERE id = ?", [
+      subscription.id,
+    ]);
+    await tx.run(
+      `
       UPDATE licenses SET status = 'revoked', revoked_at = ?
       WHERE subscription_id = ? AND status = 'active'
-    `).run(now, subscription.id);
+    `,
+      [now, subscription.id],
+    );
   });
-  run();
   res.json({ ok: true });
 });
 
-router.get("/payments", (req, res) => {
-  const rows = db
-    .prepare(`
+router.get("/payments", async (req, res) => {
+  const rows = await db.all(
+    `
       SELECT p.*, c.name AS customer_name, c.email AS customer_email,
              pl.name AS plan_name
       FROM payments p
@@ -423,16 +462,16 @@ router.get("/payments", (req, res) => {
       LEFT JOIN plans pl ON pl.id = p.plan_id
       ORDER BY p.id DESC
       LIMIT 1000
-    `)
-    .all();
+    `,
+  );
   const status = String(req.query.status || "").trim();
   res.json({ payments: status ? rows.filter((row) => row.status === status) : rows });
 });
 
-router.get("/licenses", (req, res) => {
+router.get("/licenses", async (req, res) => {
   const now = nowIso();
-  const rows = db
-    .prepare(`
+  const rows = await db.all(
+    `
       SELECT l.*, c.name AS customer_name, c.email AS customer_email,
              pl.name AS plan_name,
         CASE
@@ -445,21 +484,22 @@ router.get("/licenses", (req, res) => {
       LEFT JOIN plans pl ON pl.id = l.plan_id
       ORDER BY l.id DESC
       LIMIT 1000
-    `)
-    .all(now);
+    `,
+    [now],
+  );
   const status = String(req.query.status || "").trim();
   res.json({ licenses: status ? rows.filter((row) => row.computed_status === status) : rows });
 });
 
-router.post("/licenses", (req, res) => {
-  const customer = db
-    .prepare("SELECT * FROM customers WHERE id = ?")
-    .get(req.body?.customer_id);
+router.post("/licenses", async (req, res) => {
+  const customer = await db.get("SELECT * FROM customers WHERE id = ?", [
+    req.body?.customer_id,
+  ]);
   if (!customer) throw new HttpError(404, "Customer not found");
 
   let plan = null;
   if (req.body?.plan_id) {
-    plan = db.prepare("SELECT * FROM plans WHERE id = ?").get(req.body.plan_id);
+    plan = await db.get("SELECT * FROM plans WHERE id = ?", [req.body.plan_id]);
     if (!plan) throw new HttpError(404, "Plan not found");
   }
 
@@ -476,36 +516,37 @@ router.post("/licenses", (req, res) => {
     expiresAt = addDays(nowIso(), days);
   }
 
-  const key = issueLicense({
+  const key = await issueLicense({
     customerId: customer.id,
     planId: plan?.id ?? null,
     expiresAt,
   });
 
-  const license = db.prepare("SELECT * FROM licenses WHERE key = ?").get(key);
+  const license = await db.get("SELECT * FROM licenses WHERE key = ?", [key]);
   res.status(201).json({ license: licenseWithComputed(license) });
 });
 
-router.post("/licenses/:id/revoke", (req, res) => {
-  const license = db.prepare("SELECT * FROM licenses WHERE id = ?").get(req.params.id);
+router.post("/licenses/:id/revoke", async (req, res) => {
+  const license = await db.get("SELECT * FROM licenses WHERE id = ?", [req.params.id]);
   if (!license) throw new HttpError(404, "License not found");
-  db.prepare(`
-    UPDATE licenses SET status = 'revoked', revoked_at = ? WHERE id = ?
-  `).run(nowIso(), license.id);
+  await db.run("UPDATE licenses SET status = 'revoked', revoked_at = ? WHERE id = ?", [
+    nowIso(),
+    license.id,
+  ]);
   res.json({ ok: true });
 });
 
-router.post("/licenses/:id/reset-machine", (req, res) => {
-  const license = db.prepare("SELECT * FROM licenses WHERE id = ?").get(req.params.id);
+router.post("/licenses/:id/reset-machine", async (req, res) => {
+  const license = await db.get("SELECT * FROM licenses WHERE id = ?", [req.params.id]);
   if (!license) throw new HttpError(404, "License not found");
-  db.prepare(`
-    UPDATE licenses SET machine_id = NULL, activated_at = NULL WHERE id = ?
-  `).run(license.id);
+  await db.run("UPDATE licenses SET machine_id = NULL, activated_at = NULL WHERE id = ?", [
+    license.id,
+  ]);
   res.json({ ok: true });
 });
 
-router.get("/settings", (req, res) => {
-  res.json({ settings: getSettings(false) });
+router.get("/settings", async (req, res) => {
+  res.json({ settings: await getSettings(false) });
 });
 
 const SETTING_KEYS = [
@@ -516,13 +557,13 @@ const SETTING_KEYS = [
   "checkout_note",
 ];
 
-router.put("/settings", (req, res) => {
+router.put("/settings", async (req, res) => {
   const body = req.body || {};
   for (const [key, value] of Object.entries(body)) {
     if (!SETTING_KEYS.includes(key)) continue;
-    updateSetting(key, String(value ?? "").slice(0, 500));
+    await updateSetting(key, String(value ?? "").slice(0, 500));
   }
-  res.json({ settings: getSettings(false) });
+  res.json({ settings: await getSettings(false) });
 });
 
 export default router;

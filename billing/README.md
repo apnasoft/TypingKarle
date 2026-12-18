@@ -6,7 +6,8 @@ panel on top of the TypingKarle desktop app — without modifying the app itself
 - **Pricing page** — `/pricing` (customer picks a plan and pays)
 - **Admin panel** — `/admin` (you set prices, see customers, payments, licenses)
 - **License API** — `/api/license/validate` and `/api/license/activate` for the desktop app
-- **Database** — SQLite file (easy backups, no extra service needed)
+- **Database** — [Turso](https://turso.tech) cloud database (free, SQLite-compatible, no credit
+  card) when `TURSO_DATABASE_URL` is set; otherwise a local SQLite file for development
 
 ## What you can do
 
@@ -34,61 +35,70 @@ Open:
 - Admin: <http://localhost:4000/admin> (password from `.env`)
 - Pricing: <http://localhost:4000/pricing>
 
-With `PAYMENTS_TEST_MODE=1`, checkout instantly issues a license without charging. Set it back
-to `0` when Razorpay is connected.
+When `TURSO_DATABASE_URL` is empty, data is stored in `billing/data/billing.db`. With
+`PAYMENTS_TEST_MODE=1`, checkout instantly issues a license without charging. Set it back to `0`
+when Razorpay is connected.
 
-## Razorpay setup
+## Free cloud hosting (no credit card)
+
+Use **Render free web service** for the server and **Turso free database** for storage. Render's
+free service has an ephemeral disk, so the database lives in Turso instead — your plans, customers
+and licenses stay safe across restarts and redeploys.
+
+> Note: Render free services sleep after ~15 minutes of inactivity. The first visit after sleeping
+> takes 30–60 seconds to wake up. Turso free plan allows 100 databases, 5 GB storage and plenty of
+> reads/writes for a small business.
+
+### Step 1 — Create the Turso database
+
+1. Sign up at <https://app.turso.tech/signup> (GitHub / Google / email — no card).
+2. Create a database, e.g. `typingkarle`.
+3. Copy the **Database URL** (`libsql://typingkarle-<your-org>.turso.io`).
+4. Create a **Database Token** (read & write) and copy it.
+
+### Step 2 — Deploy on Render
+
+1. Push this repo to GitHub (already done for `sonu-coder0/TypingKarle`).
+2. Go to <https://dashboard.render.com> → sign in with GitHub (no card needed for free plan).
+3. **New → Blueprint** → choose the `sonu-coder0/TypingKarle` repo. Render reads `render.yaml`
+   from the repo root.
+4. Fill the environment variables it asks for:
+   - `ADMIN_PASSWORD` — a strong password for the admin panel
+   - `TURSO_DATABASE_URL` — the URL from step 1
+   - `TURSO_AUTH_TOKEN` — the token from step 1
+   - Razorpay keys can be left empty for now
+5. Click **Apply / Deploy** and wait for the deploy to finish.
+6. Open `https://<your-service>.onrender.com/admin` and log in with `ADMIN_PASSWORD`.
+
+`SESSION_SECRET` is generated automatically by the Blueprint. `PUBLIC_BASE_URL` is detected from
+Render's `RENDER_EXTERNAL_URL`, so links and webhook URLs work without extra configuration.
+
+The Blueprint deploys with `PAYMENTS_TEST_MODE=1` so you can test checkout immediately without
+Razorpay. Once Razorpay keys are added, set `PAYMENTS_TEST_MODE=0` in Render → Environment.
+
+### Step 3 — Connect Razorpay (when ready)
 
 1. Create an account at <https://razorpay.com> and complete KYC.
 2. Dashboard → **Account & Settings → API Keys** → generate **Live** keys.
-3. Put them in the server environment:
+3. In Render → your service → **Environment**, add:
 
    ```
-   RAZORPAY_KEY_ID=rzp_live_...
-   RAZORPAY_KEY_SECRET=...
-   ```
-
-4. Dashboard → **Account & Settings → Webhooks** → **Add webhook**:
-   - URL: `https://your-domain.com/api/webhooks/razorpay`
-   - Secret: a long random string (also put it in `RAZORPAY_WEBHOOK_SECRET`)
-   - Events: `payment.captured` (and optionally `payment.failed`)
-5. Restart the server. The admin **Settings** page shows whether Razorpay is connected.
-
-> Payments are created through the Orders API, so money settles in your Razorpay account.
-> The webhook is a safety net: even if the customer closes the browser after paying, the
-> license is issued automatically.
-
-## Deploy to the cloud
-
-### Render (recommended, easiest)
-
-1. Push this repo to GitHub.
-2. Render → **New → Web Service** → connect the repo.
-3. Settings:
-   - **Root directory**: `billing`
-   - **Runtime**: Docker (uses `billing/Dockerfile`) — or Node with build `npm install`, start `npm start`
-   - **Health check path**: `/healthz`
-4. Add a **Disk**:
-   - Mount path: `/var/data`
-   - Size: 1 GB (enough for tens of thousands of customers)
-5. Environment variables:
-
-   ```
-   NODE_ENV=production
-   PUBLIC_BASE_URL=https://your-app.onrender.com
-   ADMIN_PASSWORD=<strong password>
-   SESSION_SECRET=<64 random hex chars>
-   DATABASE_PATH=/var/data/billing.db
    RAZORPAY_KEY_ID=rzp_live_...
    RAZORPAY_KEY_SECRET=...
    RAZORPAY_WEBHOOK_SECRET=...
    PAYMENTS_TEST_MODE=0
    ```
 
-6. Deploy. Then open `https://your-app.onrender.com/admin` and log in.
+4. In Razorpay → **Account & Settings → Webhooks** → **Add webhook**:
+   - URL: `https://<your-service>.onrender.com/api/webhooks/razorpay`
+   - Secret: a long random string (same value as `RAZORPAY_WEBHOOK_SECRET`)
+   - Events: `payment.captured` (and optionally `order.paid`)
+5. Save and restart/redeploy the service. The admin **Settings** page shows whether Razorpay is
+   connected.
 
-You can also use `render.yaml` in this folder (Blueprint deploy) — create the service from the
-Blueprint, then fill in the secret env vars in the Render dashboard.
+> Payments are created through the Orders API, so money settles in your Razorpay account.
+> The webhook is a safety net: even if the customer closes the browser after paying, the
+> license is issued automatically.
 
 Generate secrets with:
 
@@ -96,13 +106,14 @@ Generate secrets with:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-### Railway / VPS
+### Other hosts (Railway / VPS)
 
-- Any Node 20+ host works. Mount a persistent volume and set `DATABASE_PATH` inside it.
-- Docker: `docker build -t typingkarle-billing ./billing` then run with a mounted volume:
-  `docker run -d -p 4000:4000 -v billing-data:/var/data --env-file billing/.env typingkarle-billing`
-- Put HTTPS in front (Caddy, Nginx, or the host's built-in TLS). Razorpay checkout requires HTTPS
-  in production.
+- Any Node 20+ host works. Set `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` (recommended), or mount a
+  persistent volume and set `DATABASE_PATH` inside it.
+- Docker: `docker build -t typingkarle-billing ./billing` then run:
+  `docker run -d -p 4000:4000 --env-file billing/.env typingkarle-billing`
+- Put HTTPS in front (Render does this automatically). Razorpay checkout requires HTTPS in
+  production.
 
 ## Connecting the desktop app (later step)
 
@@ -143,29 +154,27 @@ GET /api/license/validate?key=TK-...&machine_id=...
 
 ## Data & backups
 
-Everything lives in one SQLite file (`DATABASE_PATH`, default `billing/data/billing.db`).
-Download it from the Render disk (or your VPS) regularly. To back up while running:
-
-```powershell
-# SQLite WAL mode: use the backup command, not a plain copy
-sqlite3 data/billing.db ".backup 'backup.db'"
-```
+- **Cloud (Turso):** data lives in your Turso database. You can inspect or export it from the
+  Turso dashboard, or with the Turso CLI (`turso db shell <db-name> .dump`).
+- **Local development:** data lives in `DATABASE_PATH` (default `billing/data/billing.db`).
 
 ## Environment reference
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `PORT` | no | Server port (default 4000) |
+| `PORT` | no | Server port (default 4000; Render sets it automatically) |
 | `NODE_ENV` | prod | Set `production` when deployed |
-| `PUBLIC_BASE_URL` | prod | Public HTTPS URL, used in links and webhook info |
-| `ADMIN_PASSWORD` | yes | Admin panel password |
-| `SESSION_SECRET` | yes | Signs admin cookies (32+ random bytes) |
+| `PUBLIC_BASE_URL` | no | Public HTTPS URL; auto-detected from `RENDER_EXTERNAL_URL` on Render |
+| `ADMIN_PASSWORD` | yes | Admin panel password (production refuses the default) |
+| `SESSION_SECRET` | prod | Signs admin cookies (32+ random bytes); production refuses to start without it |
 | `LICENSE_SIGNING_SECRET` | no | Signs license responses (falls back to session secret) |
-| `DATABASE_PATH` | no | SQLite file path (default `data/billing.db`) |
+| `TURSO_DATABASE_URL` | cloud | Turso database URL (`libsql://...`); empty = local SQLite file |
+| `TURSO_AUTH_TOKEN` | cloud | Turso database token (needed with `TURSO_DATABASE_URL`) |
+| `DATABASE_PATH` | no | Local SQLite file path when Turso is not used (default `data/billing.db`) |
 | `RAZORPAY_KEY_ID` | for payments | Razorpay API key id |
 | `RAZORPAY_KEY_SECRET` | for payments | Razorpay API key secret |
 | `RAZORPAY_WEBHOOK_SECRET` | for payments | Webhook secret you set in Razorpay |
-| `PAYMENTS_TEST_MODE` | no | `1` = simulate payments (never in production) |
+| `PAYMENTS_TEST_MODE` | no | `1` = simulate payments (use `0` in production once Razorpay is connected) |
 | `CORS_ORIGIN` | no | Optional origin allowed to call the public API |
 
 ## Security notes
@@ -173,7 +182,8 @@ sqlite3 data/billing.db ".backup 'backup.db'"
 - Admin password is hashed-compared in constant time; login is rate-limited per IP.
 - Sessions are HMAC-signed, HttpOnly, SameSite=Strict cookies; all admin mutations require the
   `X-Requested-With: fetch` header (CSRF protection).
-- Production refuses to start with the default password.
+- Production refuses to start with the default admin password or without `SESSION_SECRET`.
 - Razorpay payment signatures and webhook signatures are verified with `crypto.timingSafeEqual`.
 - Payment processing is idempotent: duplicate webhooks / verify calls never issue two licenses.
-- Keep `.env` out of git (already in `.gitignore`).
+- Keep `.env` out of git (already in `.gitignore`). Database credentials live only in Render's
+  environment variables.

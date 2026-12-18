@@ -1,7 +1,7 @@
 import express from "express";
 import path from "node:path";
 import { config, razorpayConfigured } from "./config.js";
-import { db } from "./db.js";
+import { db, initDb } from "./db.js";
 import { adminAuthRouter } from "./auth.js";
 import adminRouter from "./routes/admin.js";
 import publicRouter from "./routes/public.js";
@@ -11,6 +11,20 @@ if (config.isProduction && config.usingDefaultPassword) {
   console.error(
     "Refusing to start in production: set a strong ADMIN_PASSWORD environment variable.",
   );
+  process.exit(1);
+}
+
+if (config.isProduction && config.usingEphemeralSecret) {
+  console.error(
+    "Refusing to start in production: set a SESSION_SECRET environment variable.",
+  );
+  process.exit(1);
+}
+
+try {
+  await initDb();
+} catch (error) {
+  console.error("Database initialization failed:", error);
   process.exit(1);
 }
 
@@ -96,7 +110,7 @@ const server = app.listen(config.port, () => {
     }`,
   );
   console.log(
-    `  Database    : ${config.databasePath}`,
+    `  Database    : ${config.usingTurso ? "Turso cloud" : config.databasePath}`,
   );
   console.log("");
   if (config.usingDefaultPassword) {

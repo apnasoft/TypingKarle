@@ -13,8 +13,12 @@ import {
 
 export { razorpayConfigured };
 
-export function getSettings(publicOnly = false) {
-  const rows = db.prepare("SELECT key, value FROM settings").all();
+function isUniqueError(error) {
+  return /unique/i.test(`${error?.code || ""} ${error?.message || ""}`);
+}
+
+export async function getSettings(publicOnly = false, q = db) {
+  const rows = await q.all("SELECT key, value FROM settings");
   const all = Object.fromEntries(rows.map((row) => [row.key, row.value]));
   const allowed = [
     "brand_name",
@@ -27,14 +31,17 @@ export function getSettings(publicOnly = false) {
   return Object.fromEntries(Object.entries(all).filter(([key]) => allowed.includes(key)));
 }
 
-export function updateSetting(key, value) {
-  db.prepare(`
+export async function updateSetting(key, value, q = db) {
+  await q.run(
+    `
     INSERT INTO settings (key, value) VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `).run(key, String(value ?? ""));
+  `,
+    [key, String(value ?? "")],
+  );
 }
 
-export function getOrCreateCustomer({ name, email, phone, notes = null }) {
+export async function getOrCreateCustomer({ name, email, phone, notes = null }, q = db) {
   const cleanName = String(name || "").trim();
   const emailValue = normalizeEmail(email);
   const phoneValue = phone ? normalizePhone(phone) : null;
@@ -52,77 +59,82 @@ export function getOrCreateCustomer({ name, email, phone, notes = null }) {
 
   let row = null;
   if (emailValue) {
-    row = db.prepare("SELECT * FROM customers WHERE lower(email) = ?").get(emailValue);
+    row = await q.get("SELECT * FROM customers WHERE lower(email) = ?", [emailValue]);
   }
   if (!row && phoneValue) {
-    row = db.prepare("SELECT * FROM customers WHERE phone = ?").get(phoneValue);
+    row = await q.get("SELECT * FROM customers WHERE phone = ?", [phoneValue]);
   }
 
   if (row) {
-    db.prepare(`
+    await q.run(
+      `
       UPDATE customers
       SET name = ?, email = COALESCE(?, email), phone = COALESCE(?, phone),
           notes = COALESCE(?, notes)
       WHERE id = ?
-    `).run(cleanName, emailValue, phoneValue, notes, row.id);
-    return db.prepare("SELECT * FROM customers WHERE id = ?").get(row.id);
+    `,
+      [cleanName, emailValue, phoneValue, notes, row.id],
+    );
+    return q.get("SELECT * FROM customers WHERE id = ?", [row.id]);
   }
 
-  const info = db
-    .prepare("INSERT INTO customers (name, email, phone, notes, created_at) VALUES (?, ?, ?, ?, ?)")
-    .run(cleanName, emailValue, phoneValue, notes, nowIso());
-  return db.prepare("SELECT * FROM customers WHERE id = ?").get(info.lastInsertRowid);
+  const info = await q.run(
+    "INSERT INTO customers (name, email, phone, notes, created_at) VALUES (?, ?, ?, ?, ?)",
+    [cleanName, emailValue, phoneValue, notes, nowIso()],
+  );
+  return q.get("SELECT * FROM customers WHERE id = ?", [info.lastInsertRowid]);
 }
 
-export function issueLicense({ customerId = null, planId = null, subscriptionId = null, expiresAt }) {
-  const insert = db.prepare(`
-    INSERT INTO licenses
-      (key, customer_id, plan_id, subscription_id, status, expires_at, created_at)
-    VALUES (?, ?, ?, ?, 'active', ?, ?)
-  `);
+export async function issueLicense(
+  { customerId = null, planId = null, subscriptionId = null, expiresAt },
+  q = db,
+) {
   const created = nowIso();
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const key = newLicenseKey();
     try {
-      insert.run(key, customerId, planId, subscriptionId, expiresAt, created);
+      await q.run(
+        `
+        INSERT INTO licenses
+          (key, customer_id, plan_id, subscription_id, status, expires_at, created_at)
+        VALUES (?, ?, ?, ?, 'active', ?, ?)
+      `,
+        [key, customerId, planId, subscriptionId, expiresAt, created],
+      );
       return key;
     } catch (error) {
-      if (!String(error?.message || "").includes("UNIQUE")) throw error;
+      if (!isUniqueError(error)) throw error;
     }
   }
   throw new HttpError(500, "Could not generate a unique license key");
 }
 
-export function createSubscription({
-  customerId,
-  plan,
-  source = "manual",
-  pricePaise = null,
-  paymentId = null,
-}) {
+export async function createSubscription(
+  { customerId, plan, source = "manual", pricePaise = null, paymentId = null },
+  q = db,
+) {
   const now = nowIso();
-  const current = db
-    .prepare(`
+  const current = await q.get(
+    `
       SELECT MAX(expires_at) AS expires_at
       FROM subscriptions
       WHERE customer_id = ? AND status = 'active'
-    `)
-    .get(customerId);
+    `,
+    [customerId],
+  );
 
   const base =
-    current?.expires_at && new Date(current.expires_at) > new Date(now)
-      ? current.expires_at
-      : now;
+    current?.expires_at && new Date(current.expires_at) > new Date(now) ? current.expires_at : now;
   const expiresAt = addDays(base, plan.duration_days);
 
-  const info = db
-    .prepare(`
+  const info = await q.run(
+    `
       INSERT INTO subscriptions
         (customer_id, plan_id, plan_name, price_paise, starts_at, expires_at,
          status, source, payment_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
-    `)
-    .run(
+    `,
+    [
       customerId,
       plan.id,
       plan.name,
@@ -132,33 +144,38 @@ export function createSubscription({
       source,
       paymentId,
       now,
-    );
+    ],
+  );
 
   const subscriptionId = Number(info.lastInsertRowid);
-  const licenseKey = issueLicense({
-    customerId,
-    planId: plan.id,
-    subscriptionId,
-    expiresAt,
-  });
+  const licenseKey = await issueLicense(
+    {
+      customerId,
+      planId: plan.id,
+      subscriptionId,
+      expiresAt,
+    },
+    q,
+  );
 
   return { subscriptionId, expiresAt, licenseKey };
 }
 
-function resultFromPayment(payment) {
+async function resultFromPayment(payment, q = db) {
   const subscription = payment.subscription_id
-    ? db.prepare("SELECT * FROM subscriptions WHERE id = ?").get(payment.subscription_id)
+    ? await q.get("SELECT * FROM subscriptions WHERE id = ?", [payment.subscription_id])
     : null;
   const license = subscription
-    ? db
-        .prepare("SELECT * FROM licenses WHERE subscription_id = ? ORDER BY id DESC LIMIT 1")
-        .get(subscription.id)
+    ? await q.get(
+        "SELECT * FROM licenses WHERE subscription_id = ? ORDER BY id DESC LIMIT 1",
+        [subscription.id],
+      )
     : null;
   const plan = payment.plan_id
-    ? db.prepare("SELECT name FROM plans WHERE id = ?").get(payment.plan_id)
+    ? await q.get("SELECT name FROM plans WHERE id = ?", [payment.plan_id])
     : null;
   const customer = payment.customer_id
-    ? db.prepare("SELECT name FROM customers WHERE id = ?").get(payment.customer_id)
+    ? await q.get("SELECT name FROM customers WHERE id = ?", [payment.customer_id])
     : null;
 
   return {
@@ -172,90 +189,111 @@ function resultFromPayment(payment) {
   };
 }
 
-const processOrderTx = db.transaction(({ orderId, paymentId, method }) => {
-  const existing = db
-    .prepare("SELECT * FROM payments WHERE razorpay_payment_id = ?")
-    .get(paymentId);
+export async function processPaidOrder({ orderId, paymentId, method = "razorpay" }) {
+  const existing = await db.get("SELECT * FROM payments WHERE razorpay_payment_id = ?", [
+    paymentId,
+  ]);
   if (existing) return resultFromPayment(existing);
 
-  const pending = db.prepare("SELECT * FROM pending_orders WHERE id = ?").get(orderId);
-  if (!pending) throw new HttpError(404, "Order not found");
+  try {
+    return await db.transaction(async (tx) => {
+      const existingInTx = await tx.get("SELECT * FROM payments WHERE razorpay_payment_id = ?", [
+        paymentId,
+      ]);
+      if (existingInTx) return resultFromPayment(existingInTx, tx);
 
-  const plan = db.prepare("SELECT * FROM plans WHERE id = ?").get(pending.plan_id);
-  if (!plan) throw new HttpError(400, "The plan for this order no longer exists");
-  const customer = db
-    .prepare("SELECT * FROM customers WHERE id = ?")
-    .get(pending.customer_id);
-  if (!customer) throw new HttpError(400, "The customer for this order no longer exists");
+      const pending = await tx.get("SELECT * FROM pending_orders WHERE id = ?", [orderId]);
+      if (!pending) throw new HttpError(404, "Order not found");
 
-  const now = nowIso();
-  const paymentInfo = db
-    .prepare(`
-      INSERT INTO payments
-        (customer_id, plan_id, amount_paise, currency, status, method,
-         razorpay_order_id, razorpay_payment_id, created_at, paid_at)
-      VALUES (?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?)
-    `)
-    .run(
-      customer.id,
-      plan.id,
-      pending.amount_paise,
-      config.currency,
-      method,
-      orderId,
-      paymentId,
-      now,
-      now,
-    );
-  const paymentRowId = Number(paymentInfo.lastInsertRowid);
+      const plan = await tx.get("SELECT * FROM plans WHERE id = ?", [pending.plan_id]);
+      if (!plan) throw new HttpError(400, "The plan for this order no longer exists");
+      const customer = await tx.get("SELECT * FROM customers WHERE id = ?", [pending.customer_id]);
+      if (!customer) throw new HttpError(400, "The customer for this order no longer exists");
 
-  const subscription = createSubscription({
-    customerId: customer.id,
-    plan,
-    source: method === "test" ? "test" : "razorpay",
-    pricePaise: pending.amount_paise,
-    paymentId: paymentRowId,
-  });
+      const now = nowIso();
+      const paymentInfo = await tx.run(
+        `
+          INSERT INTO payments
+            (customer_id, plan_id, amount_paise, currency, status, method,
+             razorpay_order_id, razorpay_payment_id, created_at, paid_at)
+          VALUES (?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?)
+        `,
+        [
+          customer.id,
+          plan.id,
+          pending.amount_paise,
+          config.currency,
+          method,
+          orderId,
+          paymentId,
+          now,
+          now,
+        ],
+      );
+      const paymentRowId = Number(paymentInfo.lastInsertRowid);
 
-  db.prepare("UPDATE payments SET subscription_id = ? WHERE id = ?").run(
-    subscription.subscriptionId,
-    paymentRowId,
-  );
-  db.prepare("UPDATE pending_orders SET status = 'paid' WHERE id = ?").run(orderId);
+      const subscription = await createSubscription(
+        {
+          customerId: customer.id,
+          plan,
+          source: method === "test" ? "test" : "razorpay",
+          pricePaise: pending.amount_paise,
+          paymentId: paymentRowId,
+        },
+        tx,
+      );
 
-  return {
-    already: false,
-    licenseKey: subscription.licenseKey,
-    expiresAt: subscription.expiresAt,
-    planName: plan.name,
-    customerName: customer.name,
-    customerEmail: customer.email,
-    amountPaise: pending.amount_paise,
-    subscriptionId: subscription.subscriptionId,
-    paymentId: paymentRowId,
-  };
-});
+      await tx.run("UPDATE payments SET subscription_id = ? WHERE id = ?", [
+        subscription.subscriptionId,
+        paymentRowId,
+      ]);
+      await tx.run("UPDATE pending_orders SET status = 'paid' WHERE id = ?", [orderId]);
 
-export function processPaidOrder({ orderId, paymentId, method = "razorpay" }) {
-  return processOrderTx({ orderId, paymentId, method });
+      return {
+        already: false,
+        licenseKey: subscription.licenseKey,
+        expiresAt: subscription.expiresAt,
+        planName: plan.name,
+        customerName: customer.name,
+        customerEmail: customer.email,
+        amountPaise: pending.amount_paise,
+        subscriptionId: subscription.subscriptionId,
+        paymentId: paymentRowId,
+      };
+    });
+  } catch (error) {
+    // If a concurrent request processed the same payment first, return its result.
+    const raced = await db.get("SELECT * FROM payments WHERE razorpay_payment_id = ?", [paymentId]);
+    if (raced) return resultFromPayment(raced);
+    throw error;
+  }
 }
 
-export function findPendingOrder(orderId) {
-  return db.prepare("SELECT * FROM pending_orders WHERE id = ?").get(orderId);
+export async function findPendingOrder(orderId, q = db) {
+  return q.get("SELECT * FROM pending_orders WHERE id = ?", [orderId]);
 }
 
-export function addPendingOrder({ orderId, customerId, planId, amountPaise }) {
-  db.prepare(`
+export async function addPendingOrder({ orderId, customerId, planId, amountPaise }, q = db) {
+  await q.run(
+    `
     INSERT INTO pending_orders (id, customer_id, plan_id, amount_paise, status, created_at)
     VALUES (?, ?, ?, ?, 'pending', ?)
-  `).run(orderId, customerId, planId, amountPaise, nowIso());
+  `,
+    [orderId, customerId, planId, amountPaise, nowIso()],
+  );
 }
 
-export function validatedLicenseRow(key) {
-  return db.prepare("SELECT * FROM licenses WHERE key = ?").get(String(key || "").trim().toUpperCase());
+export async function validatedLicenseRow(key, q = db) {
+  return q.get("SELECT * FROM licenses WHERE key = ?", [
+    String(key || "").trim().toUpperCase(),
+  ]);
 }
 
-export function licenseResponse(row, { machineId = null, activate = false } = {}) {
+export async function licenseResponse(
+  row,
+  { machineId = null, activate = false } = {},
+  q = db,
+) {
   if (!row) return { valid: false, reason: "not_found" };
   if (row.status !== "active") return { valid: false, reason: "revoked" };
 
@@ -272,23 +310,26 @@ export function licenseResponse(row, { machineId = null, activate = false } = {}
       if (!activate) {
         return { valid: true, key: row.key, expires_at: row.expires_at, machine_bound: false };
       }
-      db.prepare(`
+      await q.run(
+        `
         UPDATE licenses
         SET machine_id = ?, activated_at = COALESCE(activated_at, ?), last_check_at = ?
         WHERE id = ?
-      `).run(normalized, now, now, row.id);
+      `,
+        [normalized, now, now, row.id],
+      );
       row = { ...row, machine_id: normalized, activated_at: row.activated_at || now };
     } else if (row.machine_id !== normalized) {
       return { valid: false, reason: "machine_mismatch" };
     } else {
-      db.prepare("UPDATE licenses SET last_check_at = ? WHERE id = ?").run(now, row.id);
+      await q.run("UPDATE licenses SET last_check_at = ? WHERE id = ?", [now, row.id]);
     }
   } else {
-    db.prepare("UPDATE licenses SET last_check_at = ? WHERE id = ?").run(now, row.id);
+    await q.run("UPDATE licenses SET last_check_at = ? WHERE id = ?", [now, row.id]);
   }
 
   const plan = row.plan_id
-    ? db.prepare("SELECT name FROM plans WHERE id = ?").get(row.plan_id)
+    ? await q.get("SELECT name FROM plans WHERE id = ?", [row.plan_id])
     : null;
 
   return {
