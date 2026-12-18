@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TypingKarle — Plans &amp; Pricing</title>
+    <meta
+      name="description"
+      content="Choose a TypingKarle Pro plan for Hindi, English and Marathi typing practice."
+    />
+    <link rel="stylesheet" href="/pay/pay.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">
+        <span class="brand-mark">TK</span>
+        <span>
+          <strong id="brand-name">TypingKarle</strong>
+          <small>Hindi · English · Marathi typing</small>
+        </span>
+      </a>
+      <nav class="header-links">
+        <a id="support-link" href="#" hidden>Support</a>
+        <a class="btn ghost" href="/admin">Admin</a>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <section class="hero">
+        <span class="eyebrow">TypingKarle Pro</span>
+        <h1>One simple plan.<br />Every lesson, test and game.</h1>
+        <p class="hero-sub">
+          Pick a duration, pay once, and get a license key for your PC. No auto-renewal — renew only
+          when you want.
+        </p>
+        <div id="test-banner" class="banner warn" hidden>
+          Test mode is on — no real money will be charged.
+        </div>
+        <div id="config-banner" class="banner warn" hidden></div>
+      </section>
+
+      <div class="layout">
+        <section id="plans" class="plans">
+          <div class="plan-skeleton"></div>
+          <div class="plan-skeleton"></div>
+          <div class="plan-skeleton"></div>
+        </section>
+
+        <aside class="checkout" id="checkout">
+          <div class="checkout-head">
+            <h2>Checkout</h2>
+            <span id="secure-badge" class="badge green">Secure</span>
+          </div>
+          <form id="checkout-form">
+            <div id="selected-plan" class="selected-plan muted">Select a plan to continue</div>
+
+            <label class="field">
+              <span>Full name</span>
+              <input name="name" required maxlength="80" placeholder="Your name" autocomplete="name" />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input
+                name="email"
+                type="email"
+                maxlength="120"
+                placeholder="you@example.com"
+                autocomplete="email"
+              />
+            </label>
+            <label class="field">
+              <span>Phone (10 digits)</span>
+              <input
+                name="phone"
+                inputmode="numeric"
+                maxlength="15"
+                placeholder="98765 43210"
+                autocomplete="tel"
+              />
+            </label>
+            <p class="form-hint">Email or phone is required to deliver your license.</p>
+
+            <p id="pay-error" class="form-error" hidden></p>
+
+            <button id="pay-btn" class="btn primary block" type="submit" disabled>
+              Select a plan
+            </button>
+            <p id="checkout-note" class="form-hint center"></p>
+            <p class="secure-line">
+              <span>🔒</span> Payments handled by Razorpay · UPI, cards, netbanking
+            </p>
+          </form>
+        </aside>
+      </div>
+
+      <section class="trust">
+        <div>
+          <strong>Instant license</strong>
+          <p>Your key is issued the moment payment succeeds.</p>
+        </div>
+        <div>
+          <strong>Works offline</strong>
+          <p>Activate once; keep practising without internet.</p>
+        </div>
+        <div>
+          <strong>No auto-renewal</strong>
+          <p>Plans end on the date shown. Renew only if you want to.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span id="footer-brand">TypingKarle</span>
+      <span class="dot">·</span>
+      <span>Secure payments by Razorpay</span>
+      <span class="dot">·</span>
+      <span id="footer-contact"></span>
+    </footer>
+
+    <div id="toast" class="toast" hidden></div>
+    <script type="module" src="/pay/pay.js"></script>
+  </body>
+</html>

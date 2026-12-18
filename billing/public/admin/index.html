@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>TypingKarle Admin</title>
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <div id="login" class="login-wrap" hidden>
+      <form id="login-form" class="login-card" autocomplete="off">
+        <div class="brand-mark">TK</div>
+        <h1>TypingKarle Admin</h1>
+        <p class="muted">Sign in to manage plans, customers and licenses.</p>
+        <label class="field">
+          <span>Admin password</span>
+          <input id="login-password" name="password" type="password" required autofocus />
+        </label>
+        <p id="login-error" class="form-error" hidden></p>
+        <button class="btn primary block" type="submit">Sign in</button>
+        <p class="login-hint muted">Password is set with the <code>ADMIN_PASSWORD</code> environment variable.</p>
+      </form>
+    </div>
+
+    <div id="app" class="app" hidden>
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-mark small">TK</div>
+          <div>
+            <strong>TypingKarle</strong>
+            <span>Billing admin</span>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button class="nav-item" data-view="dashboard"><span class="nav-icon">◧</span> Dashboard</button>
+          <button class="nav-item" data-view="plans"><span class="nav-icon">₹</span> Plans &amp; prices</button>
+          <button class="nav-item" data-view="customers"><span class="nav-icon">◉</span> Customers</button>
+          <button class="nav-item" data-view="subscriptions"><span class="nav-icon">⟳</span> Subscriptions</button>
+          <button class="nav-item" data-view="payments"><span class="nav-icon">▤</span> Payments</button>
+          <button class="nav-item" data-view="licenses"><span class="nav-icon">⚿</span> Licenses</button>
+          <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span> Settings</button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a href="/pricing" target="_blank" rel="noopener">Open pricing page ↗</a>
+          <span class="muted">TypingKarle v1.0</span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button id="menu-btn" class="icon-btn menu-btn" aria-label="Menu">☰</button>
+          <div class="topbar-title">
+            <h1 id="page-title">Dashboard</h1>
+            <p id="page-subtitle" class="muted"></p>
+          </div>
+          <div class="topbar-actions">
+            <span id="test-mode-badge" class="badge amber" hidden>Test mode</span>
+            <a class="btn ghost hide-sm" href="/pricing" target="_blank" rel="noopener">Pricing page ↗</a>
+            <button id="logout-btn" class="btn ghost">Logout</button>
+          </div>
+        </header>
+
+        <section id="view-dashboard" class="view" hidden></section>
+        <section id="view-plans" class="view" hidden></section>
+        <section id="view-customers" class="view" hidden></section>
+        <section id="view-subscriptions" class="view" hidden></section>
+        <section id="view-payments" class="view" hidden></section>
+        <section id="view-licenses" class="view" hidden></section>
+        <section id="view-settings" class="view" hidden></section>
+      </main>
+    </div>
+
+    <div id="modal-root" hidden></div>
+    <div id="toast" class="toast" hidden></div>
+
+    <script type="module" src="admin.js"></script>
+  </body>
+</html>

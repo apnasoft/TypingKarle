@@ -80,6 +80,23 @@ scripts/           esbuild bundle script
 docs/              built site for GitHub Pages (+ screenshots, recovery notes)
 ```
 
+## Billing & admin panel (`billing/`)
+
+A standalone cloud service for selling Pro subscriptions — monthly, 3/6/12-month plans, Razorpay
+checkout, automatic license keys and an admin panel where **you set the prices yourself**. It does
+not touch the app code, and the license API is ready for the app to connect later.
+
+```powershell
+cd billing
+npm install
+Copy-Item .env.example .env   # set ADMIN_PASSWORD; PAYMENTS_TEST_MODE=1 for local tests
+npm start
+```
+
+- Admin panel: `http://localhost:4000/admin`
+- Pricing page: `http://localhost:4000/pricing`
+- Full setup, Razorpay and deploy guide: [`billing/README.md`](billing/README.md)
+
 ## How this codebase was made
 
 The original TypeScript sources were not available — only the shipped build. The `electron/` tree was
