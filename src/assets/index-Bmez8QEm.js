@@ -4948,8 +4948,8 @@ let C1 = 0;
 
 function fj(e, t) { return async (n, r) => { const i = await e(n, r),
       o = typeof n == "string" ? n : n instanceof URL ? n.href : n.url; if (!i.ok && o.includes("/auth/v1/token") && o.includes("grant_type=refresh_token") && !await dj(i)) { if (t && Date.now() - C1 > 10 * 6e4) { C1 = Date.now(); try { t(`refresh answered ${i.status} (${i.headers.get("content-type")??"no content-type"}); kept the session`) } catch {} } return new Response(null, { status: 503, statusText: "Service Unavailable", headers: i.headers }) } return i } }
-const hj = "https://api.typingwale.com",
-  mj = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtueGl3cnlxaHBlem1ub2Zkbm5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwODYzNDcsImV4cCI6MjA4NDY2MjM0N30.mVcJ1Y-tQoX1FVajci9r6MYi_asNC5o9eit1rmFLs-A",
+const hj = "https://wlldogvyjiguqjkzlnoa.supabase.co",
+  mj = "sb_publishable_rI7JnCIsExUGyZ3I_Mx2fg_TKQZJD3T",
   pj = typeof window < "u" && window.location.hash.startsWith("#/efficiency/session"),
   gj = fj((...e) => fetch(...e), e => { Jt(async () => { const { recordDiagnostic: t } = await Promise.resolve().then(() => j$); return { recordDiagnostic: t } }, void 0, import.meta.url).then(({ recordDiagnostic: t }) => t({ area: "auth", faultCode: "auth-refresh-retried", message: e })).catch(() => {}) }),
   ye = dE(hj, mj, { auth: { persistSession: !0, storageKey: "tw_auth_session", autoRefreshToken: !pj }, global: { fetch: gj } }),
@@ -9344,7 +9344,7 @@ function Rq() { return typeof navigator < "u" && navigator.onLine === !1 }
 function uM(e, t = "request") { const n = Aq(e),
     r = Mq(e),
     i = n.toLowerCase(); if (Rq()) return { message: "Your internet is not working. Please check it and try again.", faultCode: "offline", detail: n }; if (i.includes("failed to fetch") || i.includes("networkerror") || i.includes("network request failed") || i.includes("load failed") || i.includes("err_internet_disconnected") || i.includes("err_name_not_resolved")) return { message: "We could not reach TypingKarle. Please check your internet and try again.", faultCode: "network-unreachable", detail: n }; if (i.includes("aborted") || i.includes("timeout") || i.includes("timed out")) return { message: "This is taking too long. Please try again.", faultCode: "timeout", detail: n }; const o = /after (\d+) seconds?/i.exec(n)?.[1]; return o || i.includes("rate limit") || r === 429 ? { message: o ? `Please wait ${o} seconds before trying again.` : "Too many tries. Please wait a minute and try again.", faultCode: "rate-limited", detail: n } : r != null && r >= 500 ? { message: "Something went wrong at our end. Please try again in a moment.", faultCode: "server-error", detail: n } : r === 401 || r === 403 || i.includes("jwt") || i.includes("not authenticated") ? { message: "You have been signed out. Please sign in again.", faultCode: "session-expired", detail: n } : { message: "Something went wrong. Please try again later.", faultCode: `${t}-failed`, detail: n } }
-const OC = "https://www.typingwale.com",
+const OC = "https://wlldogvyjiguqjkzlnoa.supabase.co",
   Pq = typeof window < "u" && !!window.electronAPI,
   NC = new Set;
 
@@ -9368,8 +9368,8 @@ const DC = "tw_oauth_pending",
 
 function $q() { try { const e = localStorage.getItem(DC); if (localStorage.removeItem(DC), !e) return !1; const { at: t } = JSON.parse(e); return typeof t == "number" && Date.now() - t >= 0 && Date.now() - t < Hq } catch { return !1 } }
 const ff = "avatars",
-  Xy = "https://knxiwryqhpezmnofdnnd.supabase.co/storage/v1/object/public/avatars/",
-  zq = "https://api.typingwale.com/storage/v1/object/public/avatars/",
+  Xy = "https://wlldogvyjiguqjkzlnoa.supabase.co/storage/v1/object/public/avatars/",
+  zq = "https://wlldogvyjiguqjkzlnoa.supabase.co/storage/v1/object/public/avatars/",
   hd = 256,
   qq = 15 * 1024 * 1024;
 
@@ -9426,10 +9426,10 @@ function Qq({ children: e }) { const t = E$(),
             B || ({ data: L, error: U } = await D()) } if (U) throw new Error(jC(U) ? "Your session timed out. Please sign in again. Your details are still here." : "Could not save right now. Please try again."); if (!L || L.length === 0) throw new Error("Could not find your profile. Please sign out and sign in again.") } return y({ ...n, ...O, profile_completed: !0 }), { success: !0 } } catch (D) { return { success: !1, error: D instanceof Error ? D.message : "Failed to update profile" } } finally { o(!1) } }, [n, y]);
   k.useEffect(() => { if (v$(n?.id && !Po() ? n.id : null), !n?.id) return;
     IH(nf), LH(nf).then(D => { D && u(n.id) }), yq().then(D => { D && N0.invalidateQueries({ queryKey: ["attempts"] }) }).finally(() => { uf() }); const O = () => { uf() }; return window.addEventListener("online", O), () => window.removeEventListener("online", O) }, [n?.id]); const x = (n?.exam_names ?? []).join("|");
-  k.useEffect(() => {!n?.id || l !== n.id || _q(n.exam_names ?? []) }, [n?.id, l, x]), k.useEffect(() => { Uy().then(By) }, []); const C = k.useCallback(() => { df(), ye.auth.signOut({ scope: "local" }), r(null), localStorage.removeItem(Kn) }, []),
+  k.useEffect(() => {!n?.id || l !== n.id || _q(n.exam_names ?? []) }, [n?.id, l, x]), k.useEffect(() => { Uy().then(By) }, []); const C = k.useCallback(() => { df(), ye.auth.signOut({ scope: "local" }), r(null), localStorage.removeItem(Kn); try { localStorage.removeItem("tw_google_pkce"); localStorage.removeItem("tw_google_pkce-code-verifier") } catch {} }, []),
     E = k.useCallback(async O => { if (!n) return { success: !1, error: "Not signed in" };
-      o(!0); try { const { data: { session: D } } = await ye.auth.getSession(); if (!D) return { success: !1, error: "Session expired. Please sign in again." }; const L = await fetch("https://api.typingwale.com/functions/v1/redeem-unlock-code", { method: "POST", headers: { Authorization: `Bearer ${D.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ code: O.trim().toUpperCase() }) }),
-          U = await L.json(); return L.ok ? (y(n ? { ...n, has_free_month: !0, subscription_status: "trial", trial_expires_at: U.expires_at } : null), { success: !0, expires_at: U.expires_at }) : { success: !1, error: U.error ?? "Redemption failed" } } catch (D) { return { success: !1, error: D instanceof Error ? D.message : "Network error" } } finally { o(!1) } }, [n, y]),
+      o(!0); try { const { data: { session: D } } = await ye.auth.getSession(); if (!D) return { success: !1, error: "Session expired. Please sign in again." }; const L = await fetch("https://wlldogvyjiguqjkzlnoa.supabase.co/functions/v1/redeem-unlock-code", { method: "POST", headers: { Authorization: `Bearer ${D.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ code: O.trim().toUpperCase() }) }),
+          U = await L.json().catch(() => ({})); return L.ok ? (y(n ? { ...n, has_free_month: !0, subscription_status: "trial", trial_expires_at: U.expires_at } : null), { success: !0, expires_at: U.expires_at }) : { success: !1, error: U.error ?? (L.status === 404 ? "Unlock codes are not available right now." : "Redemption failed") } } catch (D) { return { success: !1, error: D instanceof Error ? D.message : "Network error" } } finally { o(!1) } }, [n, y]),
     _ = k.useCallback(async O => { if (!n) return { success: !1, error: "Not signed in" };
       o(!0); try { const { data: D, error: L } = await ye.rpc("redeem_promo_code", { p_code: O.trim().toUpperCase() }); if (L) return { success: !1, error: Qy(L, { area: "promo-redeem" }) }; const U = D ?? {}; return U.success ? (U.reward_type === "free_access" && y(n ? { ...n, has_free_month: !0, subscription_status: n.subscription_status === "pro" ? "pro" : "trial", trial_expires_at: U.expires_at ?? n.trial_expires_at } : null), { success: !0, rewardType: U.reward_type, expires_at: U.expires_at, discountPercent: U.discount_percent ?? void 0, discountAmount: U.discount_amount ?? void 0 }) : { success: !1, error: U.error ?? "invalid_code" } } catch (D) { return { success: !1, error: D instanceof Error ? D.message : "Network error" } } finally { o(!1) } }, [n, y]),
     [A, M] = k.useState(null);
@@ -9441,15 +9441,109 @@ function Qq({ children: e }) { const t = E$(),
 function jn() { const e = k.useContext(hM); if (!e) throw new Error("useAuth must be used inside AuthProvider"); return e }
 const Nd = new Map,
   Xq = { getItem: e => Nd.get(e) ?? null, setItem: (e, t) => { Nd.set(e, t) }, removeItem: e => { Nd.delete(e) } };
+const Zxq = { getItem: e => { try { return localStorage.getItem(e) } catch { return null } }, setItem: (e, t) => { try { localStorage.setItem(e, t) } catch {} }, removeItem: e => { try { localStorage.removeItem(e) } catch {} } };
 let Eg = null;
 
-function IC() { return Eg || (Eg = dE("https://api.typingwale.com", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtueGl3cnlxaHBlem1ub2Zkbm5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwODYzNDcsImV4cCI6MjA4NDY2MjM0N30.mVcJ1Y-tQoX1FVajci9r6MYi_asNC5o9eit1rmFLs-A", { auth: { flowType: "pkce", storage: Xq, storageKey: "tw_google_pkce", persistSession: !0, autoRefreshToken: !1, detectSessionInUrl: !1 } })), Eg }
+function IC() { return Eg || (Eg = dE("https://wlldogvyjiguqjkzlnoa.supabase.co", "sb_publishable_rI7JnCIsExUGyZ3I_Mx2fg_TKQZJD3T", { auth: { flowType: "pkce", storage: Zxq, storageKey: "tw_google_pkce", persistSession: !0, autoRefreshToken: !1, detectSessionInUrl: !1 } })), Eg }
 
-function WC() { return typeof window < "u" && !!window.electronAPI?.oauthLoopback } async function Zq(e) { const t = window.electronAPI?.oauthLoopback; if (!t) return { ok: !1, message: "Google sign-in needs the latest TypingKarle. Please update the app, or use the emailed code." }; const n = t.onResult(async l => { if (n(), l.kind === "error") { e(l.error === "timeout" ? "The Google sign-in took too long. Please try again." : l.error === "access_denied" ? "Google sign-in was cancelled." : `Google sign-in did not finish: ${l.description}`); return } try { const { data: u, error: d } = await IC().auth.exchangeCodeForSession(l.code); if (d || !u.session) { e(`Google sign-in did not finish: ${d?.message??"no session"}`); return } const { error: h } = await ye.auth.setSession({ access_token: u.session.access_token, refresh_token: u.session.refresh_token });
+function WebGoogleRedirectSignIn() {
+  if (window.__twGoogleBusy) return Promise.resolve({ ok: !1, message: "Google sign-in is already open. Please finish it in the other window." });
+  window.__twGoogleBusy = !0;
+  var redirectTo = window.location.origin + "/index.html?tw_oauth=pkce";
+  return IC().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo, skipBrowserRedirect: !0, queryParams: { prompt: "select_account" } } }).then(function (r) {
+    var u = r && r.data && r.data.url, er = r && r.error;
+    if (er || !u) { window.__twGoogleBusy = !1; return { ok: !1, message: "Could not reach Google sign-in just now. Please try again." }; }
+    window.location.assign(u);
+    return new Promise(function () {});
+  }).catch(function () { window.__twGoogleBusy = !1; return { ok: !1, message: "Could not reach Google sign-in just now. Please try again." }; });
+}
+
+function TwPkceRedirectFinish() {
+  try {
+    var sp = new URLSearchParams(window.location.search);
+    if (sp.get("tw_oauth") !== "pkce") return;
+    var code = sp.get("code");
+    ["tw_oauth", "code", "error", "error_code", "error_description"].forEach(function (k) { sp.delete(k); });
+    var qs = sp.toString();
+    try { window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash); } catch (e) {}
+    if (!code) return;
+    IC().auth.exchangeCodeForSession(code).then(function (r) {
+      var sess = r && r.data && r.data.session;
+      if (!sess) { console.warn("[auth] Google sign-in did not finish:", (r && r.error && r.error.message) || "no session"); return; }
+      return ye.auth.setSession({ access_token: sess.access_token, refresh_token: sess.refresh_token }).then(function (st) {
+        if (st && st.error) console.warn("[auth] Google sign-in did not finish:", st.error.message);
+      });
+    }).catch(function (x) { console.warn("[auth] Google sign-in did not finish:", x && x.message ? x.message : x); });
+  } catch (e) {}
+}
+TwPkceRedirectFinish();
+
+function WC() { return typeof window < "u" && (window.__TW_WEB__ === !0 || !!window.electronAPI?.oauthLoopback) } function WebGoogleSignIn(e) {
+  if (window.__twGoogleBusy) return Promise.resolve({ ok: !1, message: "Google sign-in is already open. Please finish it in the popup window." });
+  var redirectTo = window.location.origin + "/oauth-callback.html";
+  var popup = null;
+  try { popup = window.open("about:blank", "tw_google_oauth", "width=520,height=680,menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes,status=no"); } catch {}
+  if (!popup) return WebGoogleRedirectSignIn();
+  window.__twGoogleBusy = !0;
+  try { popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Signing in...</title><style>body{font-family:system-ui,Segoe UI,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#F5F8FF;color:#0A1024}</style></head><body><main style="text-align:center"><h2 style="font-size:18px;margin:0 0 6px">TypingKarle</h2><p style="color:#4B5563;margin:0">Opening Google sign-in...</p></main></body></html>'); popup.document.close(); } catch {}
+  return new Promise(function (resolve) {
+    var settled = !1, poll = null, timeout = null, bc = null, closedAt = 0;
+    function cleanup() {
+      window.removeEventListener("message", onMsg);
+      window.removeEventListener("storage", onStorage);
+      if (poll) clearInterval(poll);
+      if (timeout) clearTimeout(timeout);
+      try { if (bc) bc.close(); } catch {}
+      window.__twGoogleBusy = !1;
+      if (window.__twGoogleCancel === cancel) window.__twGoogleCancel = null;
+    }
+    function finish(res) {
+      if (settled) return;
+      settled = !0; cleanup();
+      try { if (popup && !popup.closed) popup.close(); } catch {}
+      resolve(res);
+    }
+    function fail(msg) { finish({ ok: !1, message: msg }); }
+    function cancel() { fail("Google sign-in was cancelled."); }
+    window.__twGoogleCancel = cancel;
+    async function complete(code) {
+      try {
+        var r = await IC().auth.exchangeCodeForSession(code);
+        var sess = r && r.data && r.data.session;
+        var err = r && r.error;
+        if (err || !sess) { fail("Google sign-in did not finish: " + ((err && err.message) || "no session")); return; }
+        var st = await ye.auth.setSession({ access_token: sess.access_token, refresh_token: sess.refresh_token });
+        try { Nd.clear(); } catch {}
+        if (st && st.error) { fail("Could not finish signing in: " + st.error.message); return; }
+        finish({ ok: !0, url: "" });
+      } catch (x) { fail("Google sign-in did not finish: " + (x && x.message ? x.message : "unknown error")); }
+    }
+    function handlePayload(d) {
+      if (settled || !d || d.type !== "tw-oauth-callback") return;
+      if (d.code) { complete(d.code); return; }
+      var er = d.error || "unknown";
+      fail(er === "access_denied" ? "Google sign-in was cancelled." : "Google sign-in did not finish" + (d.errorDescription ? ": " + d.errorDescription : "."));
+    }
+    function onMsg(ev) { if (ev.origin === window.location.origin) handlePayload(ev.data); }
+    function onStorage(ev) { if (ev.key === "tw_oauth_callback_result" && ev.newValue) { try { handlePayload(JSON.parse(ev.newValue)); } catch {} } }
+    window.addEventListener("message", onMsg);
+    window.addEventListener("storage", onStorage);
+    try { if (typeof BroadcastChannel === "function") { bc = new BroadcastChannel("tw_google_oauth_v1"); bc.onmessage = function (ev) { handlePayload(ev.data); }; } } catch {}
+    poll = setInterval(function () { try { if (popup.closed) { if (!closedAt) closedAt = Date.now(); else if (Date.now() - closedAt > 900 && !settled) fail("Google sign-in was cancelled."); } else closedAt = 0; } catch {} }, 500);
+    timeout = setTimeout(function () { fail("The Google sign-in took too long. Please try again."); }, 3e5);
+    IC().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo, skipBrowserRedirect: !0, queryParams: { prompt: "select_account" } } }).then(function (r) {
+      if (settled) return;
+      var u = r && r.data && r.data.url, er = r && r.error;
+      if (er || !u) { fail("Could not reach Google sign-in just now. Please try again."); return; }
+      try { popup.location.replace(u); } catch (x) { try { popup.location.href = u; } catch (y) { fail("Could not open Google sign-in. Please allow popups and try again."); } }
+    }).catch(function () { fail("Could not reach Google sign-in just now. Please try again."); });
+  });
+}
+async function Zq(e) { if (typeof window < "u" && window.__TW_WEB__ === !0) return WebGoogleSignIn(e); const t = window.electronAPI?.oauthLoopback; if (!t) return { ok: !1, message: "Google sign-in needs the latest TypingKarle. Please update the app, or use the emailed code." }; const n = t.onResult(async l => { if (n(), l.kind === "error") { e(l.error === "timeout" ? "The Google sign-in took too long. Please try again." : l.error === "access_denied" ? "Google sign-in was cancelled." : `Google sign-in did not finish: ${l.description}`); return } try { const { data: u, error: d } = await IC().auth.exchangeCodeForSession(l.code); if (d || !u.session) { e(`Google sign-in did not finish: ${d?.message??"no session"}`); return } const { error: h } = await ye.auth.setSession({ access_token: u.session.access_token, refresh_token: u.session.refresh_token });
         Nd.clear(), e(h ? `Could not finish signing in: ${h.message}` : null) } catch (u) { e(`Google sign-in did not finish: ${u instanceof Error?u.message:"unknown error"}`) } }),
     r = await t.start(); if ("error" in r) return n(), { ok: !1, message: "Google sign-in could not start on this computer. Please use the emailed code instead." }; const { data: i, error: o } = await IC().auth.signInWithOAuth({ provider: "google", options: { redirectTo: r.redirectTo, skipBrowserRedirect: !0, queryParams: { prompt: "select_account" } } }); return o || !i?.url ? (n(), await t.cancel(), { ok: !1, message: "Could not reach Google sign-in just now. Please try again, or use the emailed code." }) : (window.electronAPI?.openExternal(i.url), { ok: !0, url: i.url }) }
 
-function e9() { window.electronAPI?.oauthLoopback?.cancel() }
+function e9() { try { window.__twGoogleCancel?.(); } catch {} window.electronAPI?.oauthLoopback?.cancel() }
 
 function Ac() { return k.useSyncExternalStore(C$, lC, lC) }
 
@@ -9528,7 +9622,7 @@ function wM({ open: e, onOpenChange: t, onSuccess: n }) { const { t: r, i18n: i 
 
   function q() { window.electronAPI?.captcha && (G.current = window.electronAPI.captcha.getToken().catch(() => null)) } k.useEffect(() => { e && q() }, [e]);
   async function ae() { if (!window.electronAPI?.captcha) return;
-    G.current || q(); const se = await G.current; return q(), se ?? void 0 } k.useEffect(() => { b === "google" && w && (ie(), n?.()) }, [b, w]); const [Y, ne] = k.useState(null), oe = async () => { $(!0), O(""); try { const se = await Zq(qe => { qe && (O(qe), S("email")) }); if (!se.ok) { O(se.message); return } ne(se.url), S("google") } finally { $(!1) } }, [re, pe] = k.useState(""), [Pe, je] = k.useState(""), [he, be] = k.useState(""), [Le, Xe] = k.useState([]), [Pt, vt] = k.useState(""), en = (se = 60) => { if (U.current && clearInterval(U.current), se <= 0) { L(0); return } L(se), U.current = setInterval(() => { L(qe => qe <= 1 ? (clearInterval(U.current), 0) : qe - 1) }, 1e3) }, at = () => { const se = o9(x); return se?.kind === "typo" ? (_(se.suggestion), O(r("auth.emailTypo", { domain: x.trim().toLowerCase().split("@").pop() })), !0) : se?.kind === "invalid" ? (O(r("auth.invalidEmail")), !0) : cM(x.trim().toLowerCase()) ? (O(r("auth.tempEmail")), !0) : !1 }, Ut = WC() && !V, ft = async () => { if (!hf(x)) { O("That email address does not look complete."); return } if (!j) { O("Enter your password."); return } I(!0), O(""); try { const { error: se } = await ye.auth.signInWithPassword({ email: x.trim().toLowerCase(), password: j }); if (se) { O(await Iq(se)); return } t(!1), n?.() } finally { I(!1) } }, Fe = async () => { if (at()) { S("email"); return } I(!0), O(""); try { const { error: se } = await ye.auth.resetPasswordForEmail(x.trim().toLowerCase(), { redirectTo: "https://www.typingwale.com/auth/callback?next=/auth/reset-password" }); if (se) { const qe = /after (\d+) seconds?/i.exec(se.message ?? "")?.[1];
+    G.current || q(); const se = await G.current; return q(), se ?? void 0 } k.useEffect(() => { b === "google" && w && (ie(), n?.()) }, [b, w]); const [Y, ne] = k.useState(null), oe = async () => { $(!0), O(""); try { const se = await Zq(qe => { qe && (O(qe), S("email")) }); if (!se.ok) { O(se.message); return } ne(se.url), S("google") } finally { $(!1) } }, [re, pe] = k.useState(""), [Pe, je] = k.useState(""), [he, be] = k.useState(""), [Le, Xe] = k.useState([]), [Pt, vt] = k.useState(""), en = (se = 60) => { if (U.current && clearInterval(U.current), se <= 0) { L(0); return } L(se), U.current = setInterval(() => { L(qe => qe <= 1 ? (clearInterval(U.current), 0) : qe - 1) }, 1e3) }, at = () => { const se = o9(x); return se?.kind === "typo" ? (_(se.suggestion), O(r("auth.emailTypo", { domain: x.trim().toLowerCase().split("@").pop() })), !0) : se?.kind === "invalid" ? (O(r("auth.invalidEmail")), !0) : cM(x.trim().toLowerCase()) ? (O(r("auth.tempEmail")), !0) : !1 }, Ut = WC() && !V, ft = async () => { if (!hf(x)) { O("That email address does not look complete."); return } if (!j) { O("Enter your password."); return } I(!0), O(""); try { const { error: se } = await ye.auth.signInWithPassword({ email: x.trim().toLowerCase(), password: j }); if (se) { O(await Iq(se)); return } t(!1), n?.() } finally { I(!1) } }, Fe = async () => { if (at()) { S("email"); return } I(!0), O(""); try { const { error: se } = await ye.auth.resetPasswordForEmail(x.trim().toLowerCase(), { redirectTo: `${window.location.origin}/index.html` }); if (se) { const qe = /after (\d+) seconds?/i.exec(se.message ?? "")?.[1];
         O(se.code === "over_email_send_rate_limit" ? qe ? `Please wait ${qe} seconds before asking for another email.` : "Too many emails requested just now. Please wait a minute and try again." : await dM(se)); return } S("reset-sent") } finally { I(!1) } }, Ot = async () => { if (O(""), !at()) { I(!0); try { if (await f9(x)) { O(""), S("password"); return } } catch {} finally { I(!1) } if (c9(x) || zC(x)) { await Qn(); return } S("confirm") } }, Qn = async () => { if (O(""), at()) { S("email"); return } const se = zC(x); if (se) { u(se.sentAt), S("otp"), en(se.resendInSec); return } I(!0); const qe = await ae();
     I(!1); const { success: wt, error: ca } = await d(x.trim().toLowerCase(), qe); if (!wt) { O(ca ?? r("auth.sendFailed")); return } $C(x), u(null), S("otp"), en() }, _r = async () => { if (O(""), !/^\d{6}$/.test(A)) { O(r("auth.invalidOTP")); return } const se = await h(x.trim().toLowerCase(), A); if (!se.success) { O(se.error ?? r("auth.verifyFailed")); return } g9(), u9(x), se.needsProfile ? (be(x.trim().toLowerCase()), S("profile")) : (ie(), n?.()) }, ms = async () => { if (D > 0) return;
     O(""), M(""), I(!0); const se = await ae();

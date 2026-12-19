@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Signing in - TypingKarle</title>
+  <style>
+    :root { color-scheme: light; }
+    html, body { height: 100%; }
+    body { margin: 0; background: #f5f8ff; color: #0a1024; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: grid; place-items: center; }
+    main { max-width: 380px; padding: 28px 24px; text-align: center; }
+    .brand { font-size: 24px; font-weight: 800; color: #1a56db; letter-spacing: .2px; margin-bottom: 14px; }
+    .spinner { width: 26px; height: 26px; margin: 0 auto 14px; border: 3px solid #dbe4fb; border-top-color: #1a56db; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { font-size: 19px; margin: 0 0 8px; }
+    p { margin: 0; font-size: 15px; color: #4b5563; line-height: 1.5; }
+    .error .spinner { display: none; }
+    a { color: #1a56db; font-weight: 600; }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  </style>
+</head>
+<body>
+  <main id="box">
+    <div class="brand">TypingKarle</div>
+    <div class="spinner" aria-hidden="true"></div>
+    <h1 id="title">Finishing Google sign-in...</h1>
+    <p id="detail">Please wait a moment.</p>
+  </main>
+  <script>
+    (function () {
+      var box = document.getElementById('box');
+      var title = document.getElementById('title');
+      var detail = document.getElementById('detail');
+
+      function readParams() {
+        var out = {};
+        function add(query) {
+          if (!query) return;
+          var parts = query.replace(/^[?#]/, '').split('&');
+          for (var i = 0; i < parts.length; i++) {
+            if (!parts[i]) continue;
+            var kv = parts[i].split('=');
+            var k = decodeURIComponent(kv[0].replace(/\+/g, ' '));
+            var v = decodeURIComponent((kv.slice(1).join('=') || '').replace(/\+/g, ' '));
+            if (out[k] == null) out[k] = v;
+          }
+        }
+        add(window.location.search);
+        add(window.location.hash);
+        return out;
+      }
+
+      var p = readParams();
+      var payload = {
+        type: 'tw-oauth-callback',
+        code: p.code || null,
+        error: p.error || p.error_code || null,
+        errorDescription: p.error_description || null
+      };
+
+      var delivered = false;
+
+      if (payload.error) {
+        box.className = 'error';
+        var cancelled = payload.error === 'access_denied';
+        title.textContent = cancelled ? 'Google sign-in was cancelled' : 'Google sign-in could not finish';
+        detail.textContent = cancelled
+          ? 'You can close this window and try again from TypingKarle.'
+          : (payload.errorDescription || 'Please close this window and try again from TypingKarle.');
+      } else if (!payload.code) {
+        box.className = 'error';
+        title.textContent = 'Nothing to finish here';
+        detail.textContent = 'Open TypingKarle and use "Sign in with Google" to continue.';
+      } else {
+        try { if (window.opener && !window.opener.closed) { window.opener.postMessage(payload, window.location.origin); delivered = true; } } catch (e) {}
+        try { var bc = new BroadcastChannel('tw_google_oauth_v1'); bc.postMessage(payload); bc.close(); delivered = true; } catch (e) {}
+        try { window.localStorage.setItem('tw_oauth_callback_result', JSON.stringify(payload)); setTimeout(function () { try { window.localStorage.removeItem('tw_oauth_callback_result'); } catch (e) {} }, 4000); } catch (e) {}
+        if (delivered) {
+          title.textContent = 'Signed in';
+          detail.textContent = 'You can close this window if it does not close by itself.';
+        } else {
+          box.className = 'error';
+          title.textContent = 'Almost done';
+          detail.textContent = 'Return to the TypingKarle tab to finish signing in, or close this window.';
+        }
+      }
+
+      setTimeout(function () { try { window.close(); } catch (e) {} }, payload.code && delivered ? 150 : 1800);
+    })();
+  </script>
+</body>
+</html>

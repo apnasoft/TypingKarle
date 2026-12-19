@@ -14,6 +14,12 @@
         }
         var segs = pathSegments.concat([String(prop)]);
         var last = segs[segs.length - 1];
+        if (last === 'openExternal' || last === 'openPath') {
+          return function (target) {
+            try { if (target) window.open(String(target), '_blank', 'noopener,noreferrer'); } catch (e) {}
+            return Promise.resolve(true);
+          };
+        }
         if (/^(on|off|subscribe|unsubscribe)/i.test(last) || /^(on|off)/i.test(segs[segs.length - 2] || '')) {
           return function () { return function () {}; };
         }

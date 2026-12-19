@@ -8,7 +8,7 @@
   "scripts": {
     "build": "npm run build:electron && npm run build:renderer",
     "build:electron": "node scripts/build-electron.mjs",
-    "build:renderer": "vite build",
+    "build:renderer": "vite build && node scripts/fix-recovered-mapdeps.mjs",
     "start": "electron .",
     "dev:renderer": "vite"
   },
