@@ -115,10 +115,35 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - Put HTTPS in front (Render does this automatically). Razorpay checkout requires HTTPS in
   production.
 
-## Connecting the desktop app (later step)
+## Connected to the TypingKarle app (My Plan page)
 
-The app currently uses its own license server. When you are ready, point its activation call at
-this service:
+The app's **My Plan** page (`/#/subscription`) talks directly to this service:
+
+- `GET /api/plans` and `GET /api/public/settings` — live plans, prices, test-mode flag.
+- `POST /api/checkout/start` — starts checkout for the signed-in user; in test mode (or for a
+  free plan) it returns `paid: true` with the license key immediately, otherwise it returns a
+  Razorpay order for Razorpay Checkout.
+- `POST /api/checkout/verify` — verifies the Razorpay payment signature and issues the license.
+- `GET /api/license/validate?key=TK-...` — used by the "Already have a license key?" box in My
+  Plan to activate a key bought elsewhere (e.g. the hosted `/pricing` page).
+- `GET /api/account/status` — called with the app's Supabase access token
+  (`Authorization: Bearer <token>`). The server verifies the token with Supabase, finds the
+  customer by email and returns the active plan, expiry and license key so My Plan can restore
+  the user's plan on any device.
+
+When a purchase or key activation succeeds, the app saves the plan expiry in its own Supabase
+profile (`tw_users`: `subscription_status = "pro"`, `subscription_ends_at`, `web_ends_at`,
+`software_ends_at`, `efficiency_ends_at`) and unlocks Pro immediately.
+
+**CORS:** the public API sends CORS headers for the TypingKarle web app origins, localhost and the
+Electron app by default (see `DEFAULT_CORS_ORIGINS` in `src/config.js`). To change the allow-list
+set `CORS_ORIGIN` (comma separated) in Render → Environment; `*` allows every origin. The Render
+free service sleeps after ~15 minutes of inactivity, so the first request can take 30–60 seconds;
+the My Plan page shows a "waking up / Retry" message for this.
+
+## Connecting the desktop app (license activation)
+
+The desktop app can also bind a license key to a PC with this service:
 
 ```
 POST https://your-domain.com/api/license/activate
@@ -175,7 +200,9 @@ GET /api/license/validate?key=TK-...&machine_id=...
 | `RAZORPAY_KEY_SECRET` | for payments | Razorpay API key secret |
 | `RAZORPAY_WEBHOOK_SECRET` | for payments | Webhook secret you set in Razorpay |
 | `PAYMENTS_TEST_MODE` | no | `1` = simulate payments (use `0` in production once Razorpay is connected) |
-| `CORS_ORIGIN` | no | Optional origin allowed to call the public API |
+| `CORS_ORIGIN` | no | Comma-separated browser origins allowed to call the public API. Empty = built-in defaults (TypingKarle web app, localhost, Electron); `*` = any origin |
+| `SUPABASE_URL` | no | Supabase project URL used to verify app tokens for `/api/account/status` (defaults to the TypingKarle project) |
+| `SUPABASE_ANON_KEY` | no | Supabase publishable/anon key for the same check (public-safe; defaults to the TypingKarle key) |
 
 ## Security notes
 

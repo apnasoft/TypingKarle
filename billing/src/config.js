@@ -42,6 +42,34 @@ const publicBaseUrl = (
   `http://localhost:${port}`
 ).replace(/\/$/, "");
 
+const DEFAULT_CORS_ORIGINS = [
+  "https://typingkarle.vercel.app",
+  "https://typingkarle-sonutech.vercel.app",
+  "http://localhost:4180",
+  "http://127.0.0.1:4180",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:4000",
+  "http://127.0.0.1:4000",
+  // Electron loads the desktop app from file:// (opaque "null" origin).
+  "null",
+];
+
+function parseCorsOrigins(raw) {
+  const list = String(raw || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return list.length > 0 ? list : DEFAULT_CORS_ORIGINS;
+}
+
+const supabaseUrl = (
+  env.SUPABASE_URL || "https://wlldogvyjiguqjkzlnoa.supabase.co"
+).replace(/\/$/, "");
+const supabaseAnonKey = (
+  env.SUPABASE_ANON_KEY || "sb_publishable_rI7JnCIsExUGyZ3I_Mx2fg_TKQZJD3T"
+).trim();
+
 export const config = {
   root,
   port,
@@ -56,10 +84,16 @@ export const config = {
   sessionSecret: env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
   usingEphemeralSecret: !env.SESSION_SECRET,
   publicBaseUrl,
-  corsOrigin: env.CORS_ORIGIN || "",
+  corsOrigin: parseCorsOrigins(env.CORS_ORIGIN),
   currency: env.CURRENCY || "INR",
   testMode: bool(env.PAYMENTS_TEST_MODE, false),
   isProduction: env.NODE_ENV === "production",
+  // Supabase project used only to verify the app's signed-in user token for /api/account/status.
+  // Both values are public (they ship inside the TypingKarle front-end bundle).
+  supabase: {
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
+  },
   razorpay: {
     keyId: env.RAZORPAY_KEY_ID || "",
     keySecret: env.RAZORPAY_KEY_SECRET || "",
@@ -67,6 +101,25 @@ export const config = {
   },
   licenseSecret: env.LICENSE_SIGNING_SECRET || env.SESSION_SECRET || "dev-license-secret",
 };
+
+export function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  const allowed = config.corsOrigin;
+  if (allowed.includes("*")) return true;
+  if (allowed.includes(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    if (
+      parsed.protocol === "https:" &&
+      /^typingkarle[a-z0-9-]*\.vercel\.app$/i.test(parsed.hostname)
+    ) {
+      return true;
+    }
+  } catch {
+    /* not a URL (for example the opaque "null" origin) */
+  }
+  return false;
+}
 
 export function razorpayConfigured() {
   return Boolean(config.razorpay.keyId && config.razorpay.keySecret);

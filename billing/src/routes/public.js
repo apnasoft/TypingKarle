@@ -12,7 +12,7 @@ import {
   validatedLicenseRow,
 } from "../services.js";
 import { createOrder, verifyPaymentSignature } from "../razorpay.js";
-import { HttpError } from "../util.js";
+import { HttpError, isValidEmail, normalizeEmail, nowIso } from "../util.js";
 
 const router = express.Router();
 
@@ -67,11 +67,160 @@ async function orderResult(orderId) {
   };
 }
 
+// Verifies a Supabase access token (sent by the signed-in TypingKarle app) and returns
+// the matching auth user. Uses the public anon key, which is safe to ship in clients.
+async function supabaseUserFromToken(token) {
+  if (!token || !config.supabase.url || !config.supabase.anonKey) return null;
+  try {
+    const response = await fetch(`${config.supabase.url}/auth/v1/user`, {
+      headers: {
+        apikey: config.supabase.anonKey,
+        Authorization: `Bearer ${token}`,
+      },
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!response.ok) return null;
+    const user = await response.json();
+    return user && typeof user === "object" && user.email ? user : null;
+  } catch {
+    return null;
+  }
+}
+
 router.get("/plans", async (req, res) => {
   const rows = await db.all(
     "SELECT * FROM plans WHERE active = 1 ORDER BY sort_order ASC, duration_days ASC",
   );
   res.json({ plans: rows.map(serializePlan) });
+});
+
+// The app's "My Plan" page calls this with the signed-in user's Supabase token to see
+// the plan, expiry and license key that belong to their verified email in this billing system.
+router.get("/account/status", async (req, res) => {
+  const header = String(req.headers.authorization || "");
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) throw new HttpError(401, "Sign in is required");
+  const authUser = await supabaseUserFromToken(token);
+  if (!authUser) throw new HttpError(401, "Your session could not be verified. Please sign in again.");
+
+  const email = normalizeEmail(authUser.email);
+  const empty = {
+    email,
+    active: false,
+    plan: null,
+    license: null,
+    customer: null,
+    checked_at: nowIso(),
+  };
+  if (!isValidEmail(email)) return res.json(empty);
+
+  const customer = await db.get("SELECT * FROM customers WHERE lower(email) = ?", [email]);
+  if (!customer) return res.json(empty);
+
+  const now = nowIso();
+  const nowMs = new Date(now).getTime();
+  const subscriptions = await db.all(
+    "SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY expires_at DESC, id DESC",
+    [customer.id],
+  );
+  const activeSubscription =
+    subscriptions.find(
+      (row) => row.status === "active" && new Date(row.expires_at).getTime() > nowMs,
+    ) || null;
+
+  let licenseRow = null;
+  if (activeSubscription) {
+    licenseRow =
+      (await db.get(
+        "SELECT * FROM licenses WHERE subscription_id = ? ORDER BY id DESC LIMIT 1",
+        [activeSubscription.id],
+      )) || null;
+  }
+  // Standalone licenses issued from the admin panel have no subscription row.
+  let activeLicense = null;
+  if (!activeSubscription) {
+    activeLicense =
+      (await db.get(
+        `SELECT * FROM licenses
+         WHERE customer_id = ? AND status = 'active' AND expires_at > ?
+         ORDER BY expires_at DESC, id DESC LIMIT 1`,
+        [customer.id, now],
+      )) || null;
+    if (activeLicense) licenseRow = activeLicense;
+  }
+  if (!licenseRow) {
+    const latestSubscription = subscriptions[0] || null;
+    if (latestSubscription) {
+      licenseRow =
+        (await db.get(
+          "SELECT * FROM licenses WHERE subscription_id = ? ORDER BY id DESC LIMIT 1",
+          [latestSubscription.id],
+        )) || null;
+    }
+  }
+
+  let plan = null;
+  if (activeSubscription) {
+    plan = {
+      id: activeSubscription.plan_id ?? null,
+      name: activeSubscription.plan_name,
+      status: "active",
+      starts_at: activeSubscription.starts_at,
+      expires_at: activeSubscription.expires_at,
+      price_paise: activeSubscription.price_paise,
+      source: activeSubscription.source,
+    };
+  } else if (activeLicense) {
+    const licensePlan = activeLicense.plan_id
+      ? await db.get("SELECT name FROM plans WHERE id = ?", [activeLicense.plan_id])
+      : null;
+    plan = {
+      id: activeLicense.plan_id ?? null,
+      name: licensePlan?.name || "Pro License",
+      status: "active",
+      starts_at: activeLicense.created_at,
+      expires_at: activeLicense.expires_at,
+      price_paise: null,
+      source: "license",
+    };
+  } else if (subscriptions[0]) {
+    plan = {
+      id: subscriptions[0].plan_id ?? null,
+      name: subscriptions[0].plan_name,
+      status:
+        subscriptions[0].status === "active" ? "expired" : subscriptions[0].status,
+      starts_at: subscriptions[0].starts_at,
+      expires_at: subscriptions[0].expires_at,
+      price_paise: subscriptions[0].price_paise,
+      source: subscriptions[0].source,
+    };
+  }
+
+  const licenseActive = Boolean(
+    licenseRow &&
+      licenseRow.status === "active" &&
+      new Date(licenseRow.expires_at).getTime() > nowMs,
+  );
+  res.json({
+    email,
+    active: Boolean(activeSubscription || activeLicense),
+    plan,
+    license: licenseRow
+      ? {
+          key: licenseRow.key,
+          status: licenseActive ? "active" : licenseRow.status === "active" ? "expired" : licenseRow.status,
+          expires_at: licenseRow.expires_at,
+          machine_bound: Boolean(licenseRow.machine_id),
+        }
+      : null,
+    customer: {
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      phone: customer.phone,
+    },
+    checked_at: now,
+  });
 });
 
 router.get("/public/settings", async (req, res) => {

@@ -1,6 +1,6 @@
 import express from "express";
 import path from "node:path";
-import { config, razorpayConfigured } from "./config.js";
+import { config, isAllowedCorsOrigin, razorpayConfigured } from "./config.js";
 import { db, initDb } from "./db.js";
 import { adminAuthRouter } from "./auth.js";
 import adminRouter from "./routes/admin.js";
@@ -40,11 +40,17 @@ app.use((req, res, next) => {
   if (config.isProduction && config.publicBaseUrl.startsWith("https://")) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
-  if (config.corsOrigin) {
-    res.setHeader("Access-Control-Allow-Origin", config.corsOrigin);
+  // CORS for the public API only. The admin panel is same-origin and keeps its cookies private.
+  const origin = req.headers.origin;
+  if (!req.path.startsWith("/api/admin") && origin && isAllowedCorsOrigin(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Requested-With");
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization, X-Requested-With",
+    );
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Max-Age", "86400");
     if (req.method === "OPTIONS") return res.sendStatus(204);
   }
   next();
@@ -60,7 +66,12 @@ app.use("/api/admin", adminRouter);
 app.use("/api", publicRouter);
 
 app.get("/healthz", (req, res) => {
-  res.json({ ok: true, time: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: "typingkarle-billing",
+    features: ["cors", "account-status", "checkout", "licenses"],
+    time: new Date().toISOString(),
+  });
 });
 
 app.use("/api", (req, res) => {
@@ -111,6 +122,9 @@ const server = app.listen(config.port, () => {
   );
   console.log(
     `  Database    : ${config.usingTurso ? "Turso cloud" : config.databasePath}`,
+  );
+  console.log(
+    `  CORS        : ${config.corsOrigin.includes("*") ? "all origins" : config.corsOrigin.join(", ")}`,
   );
   console.log("");
   if (config.usingDefaultPassword) {
