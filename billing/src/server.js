@@ -69,7 +69,7 @@ app.get("/healthz", (req, res) => {
   res.json({
     ok: true,
     service: "typingkarle-billing",
-    features: ["cors", "account-status", "checkout", "licenses"],
+    features: ["cors", "account-status", "checkout", "licenses", "admin-toggle"],
     time: new Date().toISOString(),
   });
 });

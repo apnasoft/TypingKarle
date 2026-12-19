@@ -13,6 +13,7 @@ const state = {
   subFilter: "",
   licFilter: "",
   payFilter: "",
+  customerQuery: "",
   selectedPlan: null,
 };
 
@@ -59,6 +60,7 @@ function badge(status) {
     paid: "green",
     success: "green",
     expired: "amber",
+    inactive: "amber",
     pending: "amber",
     created: "gray",
     cancelled: "red",
@@ -506,6 +508,7 @@ async function loadCustomers(container) {
 }
 
 async function refreshCustomersTable(query = "") {
+  state.customerQuery = query;
   const box = $("#customers-table");
   if (!box) return;
   try {
@@ -514,7 +517,7 @@ async function refreshCustomersTable(query = "") {
 
     box.innerHTML = customers.length
       ? `<div class="table-wrap"><table>
-          <thead><tr><th>Customer</th><th>Active until</th><th>Licenses</th><th class="right">Paid</th><th></th></tr></thead>
+          <thead><tr><th>Customer</th><th>Plan</th><th>Access</th><th>Active until</th><th>Licenses</th><th class="right">Paid</th><th></th></tr></thead>
           <tbody>${customers
             .map(
               (customer) => `<tr>
@@ -522,10 +525,19 @@ async function refreshCustomersTable(query = "") {
                   <span class="strong">${esc(customer.name)}</span>
                   <span class="sub">${esc(customer.email || customer.phone || "No contact saved")}</span>
                 </div></td>
-                <td class="nowrap">${customer.latest_expiry ? esc(date(customer.latest_expiry)) : '<span class="muted">—</span>'}</td>
+                <td>${customer.current_plan_name ? esc(customer.current_plan_name) : '<span class="muted">—</span>'}</td>
+                <td>${badge(customer.access_status || "free")}</td>
+                <td class="nowrap">${customer.current_expires_at ? esc(date(customer.current_expires_at)) : '<span class="muted">—</span>'}</td>
                 <td>${customer.active_licenses || 0}</td>
                 <td class="right strong">${esc(inr(customer.paid_paise))}</td>
-                <td class="right"><button class="btn ghost small" data-view-customer="${customer.id}">View</button></td>
+                <td class="right nowrap">
+                  ${
+                    customer.toggle_subscription_id
+                      ? `<button class="btn ${customer.toggle_active ? "ghost" : "primary"} small" data-toggle-sub="${customer.toggle_subscription_id}" data-toggle-active="${customer.toggle_active ? "1" : "0"}">${customer.toggle_active ? "Deactivate" : "Activate"}</button>`
+                      : ""
+                  }
+                  <button class="btn ghost small" data-view-customer="${customer.id}">View</button>
+                </td>
               </tr>`,
             )
             .join("")}</tbody>
@@ -535,8 +547,52 @@ async function refreshCustomersTable(query = "") {
     $$("[data-view-customer]", box).forEach((button) => {
       button.addEventListener("click", () => openCustomerDetail(button.dataset.viewCustomer));
     });
+
+    $$("[data-toggle-sub]", box).forEach((button) => {
+      button.addEventListener("click", async () => {
+        const customer = state.customers.find(
+          (item) => String(item.toggle_subscription_id) === button.dataset.toggleSub,
+        );
+        const sub = {
+          id: button.dataset.toggleSub,
+          customer_name: customer?.name,
+          plan_name: customer?.current_plan_name,
+        };
+        const changed = await setSubscriptionActive(sub, button.dataset.toggleActive !== "1");
+        if (changed) await refreshCustomersTable(state.customerQuery);
+      });
+    });
   } catch (error) {
     box.innerHTML = `<div class="empty">${esc(error.message)}</div>`;
+  }
+}
+
+// Shared Activate/Deactivate action used by Customers, Subscriptions and the customer modal.
+async function setSubscriptionActive(subscription, activate) {
+  const customerName = subscription.customer_name || "this customer";
+  const planName = subscription.plan_name || "subscription";
+  if (!activate) {
+    const ok = confirm(
+      `Deactivate ${customerName}'s ${planName} subscription?\n\nThe customer's Pro access will be paused and their license key revoked. You can activate it again later.`,
+    );
+    if (!ok) return false;
+  }
+  try {
+    if (activate) {
+      const result = await api(`/subscriptions/${subscription.id}/activate`, { method: "POST" });
+      toast(
+        result?.extended
+          ? `Subscription activated — new expiry ${date(result.expires_at)}`
+          : "Subscription activated",
+      );
+    } else {
+      await api(`/subscriptions/${subscription.id}/deactivate`, { method: "POST" });
+      toast("Subscription deactivated");
+    }
+    return true;
+  } catch (error) {
+    toast(error.message, "error");
+    return false;
   }
 }
 
@@ -608,16 +664,26 @@ async function openCustomerDetail(customerId) {
       ${
         subscriptions.length
           ? `<div class="table-wrap"><table>
-              <thead><tr><th>Plan</th><th>Period</th><th>Status</th><th class="right">Amount</th></tr></thead>
+              <thead><tr><th>Plan</th><th>Period</th><th>Status</th><th class="right">Amount</th><th></th></tr></thead>
               <tbody>${subscriptions
-                .map(
-                  (sub) => `<tr>
+                .map((sub) => {
+                  const status =
+                    sub.computed_status ||
+                    (sub.status !== "active"
+                      ? sub.status
+                      : new Date(sub.expires_at) < new Date()
+                        ? "expired"
+                        : "active");
+                  return `<tr>
                     <td>${esc(sub.plan_name)}</td>
                     <td class="nowrap">${esc(date(sub.starts_at))} – ${esc(date(sub.expires_at))}</td>
-                    <td>${badge(new Date(sub.expires_at) < new Date() || sub.status !== "active" ? (sub.status === "active" ? "expired" : sub.status) : "active")}</td>
+                    <td>${badge(status)}</td>
                     <td class="right">${esc(inr(sub.price_paise))}</td>
-                  </tr>`,
-                )
+                    <td class="right nowrap">
+                      <button class="btn ${status === "active" ? "ghost" : "primary"} small" data-sub-toggle="${sub.id}" data-sub-active="${status === "active" ? "1" : "0"}">${status === "active" ? "Deactivate" : "Activate"}</button>
+                    </td>
+                  </tr>`;
+                })
                 .join("")}</tbody>
             </table></div>`
           : '<div class="empty" style="padding:20px">No subscriptions yet.</div>'
@@ -665,6 +731,35 @@ async function openCustomerDetail(customerId) {
 
     $("[data-new-sub]").addEventListener("click", () => openSubscriptionModal(customer.id));
     $("[data-new-lic]").addEventListener("click", () => openLicenseModal(customer.id));
+
+    $$("[data-sub-toggle]", document).forEach((button) => {
+      button.addEventListener("click", async () => {
+        const sub = subscriptions.find((item) => String(item.id) === button.dataset.subToggle);
+        if (!sub) return;
+        const status =
+          sub.computed_status ||
+          (sub.status !== "active"
+            ? sub.status
+            : new Date(sub.expires_at) < new Date()
+              ? "expired"
+              : "active");
+        const changed = await setSubscriptionActive(
+          {
+            id: sub.id,
+            customer_name: customer.name,
+            plan_name: sub.plan_name,
+          },
+          status !== "active",
+        );
+        if (changed) {
+          closeModal();
+          await openCustomerDetail(customerId);
+          if (state.view === "customers") await refreshCustomersTable(state.customerQuery);
+          if (state.view === "subscriptions") await navigate("subscriptions");
+          if (state.view === "dashboard") await navigate("dashboard");
+        }
+      });
+    });
   } catch (error) {
     toast(error.message, "error");
   }
@@ -676,7 +771,7 @@ async function loadSubscriptions(container) {
   container.innerHTML = `
     <div class="toolbar">
       <div class="segmented" id="sub-filters">
-        ${["", "active", "expired", "cancelled"]
+        ${["", "active", "inactive", "expired", "cancelled"]
           .map(
             (value) => `<button class="btn small ${state.subFilter === value ? "primary" : "ghost"}" data-filter="${value}">${value ? value[0].toUpperCase() + value.slice(1) : "All"}</button>`,
           )
@@ -714,8 +809,12 @@ async function loadSubscriptions(container) {
               <td>${badge(sub.computed_status)}</td>
               <td class="right strong">${esc(inr(sub.price_paise))}</td>
               <td class="right nowrap">
-                ${sub.computed_status !== "cancelled" ? `<button class="btn ghost small" data-extend="${sub.id}">Extend</button>` : ""}
-                ${sub.computed_status === "active" ? `<button class="btn danger small" data-cancel="${sub.id}">Cancel</button>` : ""}
+                ${sub.computed_status === "active" || sub.computed_status === "expired" ? `<button class="btn ghost small" data-extend="${sub.id}">Extend</button>` : ""}
+                ${
+                  sub.computed_status === "active"
+                    ? `<button class="btn danger small" data-set-sub="${sub.id}" data-activate="0">Deactivate</button>`
+                    : `<button class="btn primary small" data-set-sub="${sub.id}" data-activate="1">Activate</button>`
+                }
               </td>
             </tr>`,
           )
@@ -730,13 +829,14 @@ async function loadSubscriptions(container) {
     });
   });
 
-  $$("[data-cancel]", box).forEach((button) => {
+  $$("[data-set-sub]", box).forEach((button) => {
     button.addEventListener("click", async () => {
-      const sub = state.subscriptions.find((item) => String(item.id) === button.dataset.cancel);
+      const sub = state.subscriptions.find((item) => String(item.id) === button.dataset.setSub);
       if (!sub) return;
-      if (!confirm(`Cancel ${sub.customer_name}'s ${sub.plan_name} subscription? Its license will be revoked.`)) return;
-      await runTask(() => api(`/subscriptions/${sub.id}/cancel`, { method: "POST" }), "Subscription cancelled");
-      await navigate("subscriptions");
+      button.disabled = true;
+      const changed = await setSubscriptionActive(sub, button.dataset.activate === "1");
+      if (changed) await navigate("subscriptions");
+      else button.disabled = false;
     });
   });
 }

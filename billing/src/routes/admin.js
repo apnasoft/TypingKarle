@@ -32,6 +32,54 @@ function serializePlan(row) {
   };
 }
 
+function subscriptionStatus(row, now = nowIso()) {
+  if (row.status !== "active") return row.status || "cancelled";
+  return new Date(row.expires_at).getTime() > new Date(now).getTime() ? "active" : "expired";
+}
+
+// Adds the customer's current access summary and the subscription the admin
+// "Deactivate"/"Activate" shortcut should act on.
+async function attachCustomerAccess(customers) {
+  if (!customers.length) return customers;
+  const now = nowIso();
+  const nowMs = new Date(now).getTime();
+  const subs = await db.all(
+    "SELECT id, customer_id, plan_name, starts_at, expires_at, status FROM subscriptions ORDER BY id DESC",
+  );
+  const byCustomer = new Map();
+  for (const sub of subs) {
+    if (!byCustomer.has(sub.customer_id)) byCustomer.set(sub.customer_id, []);
+    byCustomer.get(sub.customer_id).push(sub);
+  }
+  const rank = (sub) => {
+    const status = subscriptionStatus(sub, now);
+    if (status === "active") return 0;
+    if (status === "inactive") return 1;
+    if (status === "expired") return 2;
+    if (status === "cancelled") return 3;
+    return 4;
+  };
+  for (const customer of customers) {
+    const list = byCustomer.get(customer.id) || [];
+    const active =
+      list
+        .filter((sub) => subscriptionStatus(sub, now) === "active")
+        .sort(
+          (a, b) =>
+            new Date(b.expires_at).getTime() - new Date(a.expires_at).getTime() || b.id - a.id,
+        )[0] || null;
+    const target =
+      list.slice().sort((a, b) => rank(a) - rank(b) || b.id - a.id)[0] || null;
+    customer.access_status = active ? "active" : target ? subscriptionStatus(target, now) : "free";
+    customer.current_plan_name = active?.plan_name || target?.plan_name || null;
+    customer.current_expires_at = active?.expires_at || null;
+    customer.toggle_subscription_id = target?.id ?? null;
+    customer.toggle_active = Boolean(active);
+    customer.latest_expiry = active?.expires_at || null;
+  }
+  return customers;
+}
+
 function planInput(body, existing = null) {
   const name = String(body.name ?? existing?.name ?? "").trim();
   const tagline = String(body.tagline ?? existing?.tagline ?? "").trim();
@@ -256,11 +304,12 @@ router.delete("/plans/:id", async (req, res) => {
 router.get("/customers", async (req, res) => {
   const search = String(req.query.q || "").trim().toLowerCase();
   const like = `%${search}%`;
+  const now = nowIso();
   const rows = await db.all(
     `
       SELECT c.*,
         (SELECT MAX(s.expires_at) FROM subscriptions s
-          WHERE s.customer_id = c.id AND s.status = 'active') AS latest_expiry,
+          WHERE s.customer_id = c.id AND s.status = 'active' AND s.expires_at > ?) AS latest_expiry,
         (SELECT COUNT(*) FROM licenses l
           WHERE l.customer_id = c.id AND l.status = 'active' AND l.expires_at > ?) AS active_licenses,
         (SELECT COALESCE(SUM(p.amount_paise), 0) FROM payments p
@@ -271,8 +320,9 @@ router.get("/customers", async (req, res) => {
       ORDER BY c.id DESC
       LIMIT 500
     `,
-    [nowIso(), search, like, like, like],
+    [now, now, search, like, like, like],
   );
+  await attachCustomerAccess(rows);
   res.json({ customers: rows });
 });
 
@@ -290,10 +340,11 @@ router.get("/customers/:id", async (req, res) => {
   const customer = await db.get("SELECT * FROM customers WHERE id = ?", [req.params.id]);
   if (!customer) throw new HttpError(404, "Customer not found");
 
-  const subscriptions = await db.all(
-    "SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY id DESC",
-    [customer.id],
-  );
+  const subscriptions = (
+    await db.all("SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY id DESC", [
+      customer.id,
+    ])
+  ).map((row) => ({ ...row, computed_status: subscriptionStatus(row) }));
   const payments = await db.all(
     "SELECT * FROM payments WHERE customer_id = ? ORDER BY id DESC",
     [customer.id],
@@ -311,7 +362,7 @@ router.get("/subscriptions", async (req, res) => {
     `
       SELECT s.*, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
         CASE
-          WHEN s.status = 'cancelled' THEN 'cancelled'
+          WHEN s.status != 'active' THEN s.status
           WHEN s.expires_at <= ? THEN 'expired'
           ELSE 'active'
         END AS computed_status
@@ -417,14 +468,93 @@ router.post("/subscriptions/:id/extend", async (req, res) => {
       expiresAt,
       subscription.id,
     ]);
-    await tx.run("UPDATE licenses SET expires_at = ? WHERE subscription_id = ?", [
-      expiresAt,
-      subscription.id,
-    ]);
+    await tx.run(
+      `
+        UPDATE licenses
+        SET expires_at = ?, status = 'active', revoked_at = NULL
+        WHERE subscription_id = ?
+      `,
+      [expiresAt, subscription.id],
+    );
   });
 
   res.json({
     ok: true,
+    expires_at: expiresAt,
+    subscription: await db.get("SELECT * FROM subscriptions WHERE id = ?", [subscription.id]),
+  });
+});
+
+// Admin toggle: deactivate pauses Pro access (subscription becomes inactive and its
+// license is revoked). The customer's app syncs this on its next focus/open.
+router.post("/subscriptions/:id/deactivate", async (req, res) => {
+  const subscription = await db.get("SELECT * FROM subscriptions WHERE id = ?", [
+    req.params.id,
+  ]);
+  if (!subscription) throw new HttpError(404, "Subscription not found");
+
+  const now = nowIso();
+  let licensesRevoked = 0;
+  await db.transaction(async (tx) => {
+    await tx.run("UPDATE subscriptions SET status = 'inactive' WHERE id = ?", [subscription.id]);
+    const result = await tx.run(
+      `
+        UPDATE licenses SET status = 'revoked', revoked_at = ?
+        WHERE subscription_id = ? AND status = 'active'
+      `,
+      [now, subscription.id],
+    );
+    licensesRevoked = result.changes || 0;
+  });
+
+  res.json({
+    ok: true,
+    active: false,
+    licenses_revoked: licensesRevoked,
+    subscription: await db.get("SELECT * FROM subscriptions WHERE id = ?", [subscription.id]),
+  });
+});
+
+// Admin toggle: reactivate a deactivated, cancelled or expired subscription. If its
+// expiry already passed, a fresh plan period starts from now so the customer gets
+// working Pro access immediately.
+router.post("/subscriptions/:id/activate", async (req, res) => {
+  const subscription = await db.get("SELECT * FROM subscriptions WHERE id = ?", [
+    req.params.id,
+  ]);
+  if (!subscription) throw new HttpError(404, "Subscription not found");
+
+  const now = nowIso();
+  let expiresAt = subscription.expires_at;
+  let extended = false;
+  if (!(new Date(expiresAt).getTime() > new Date(now).getTime())) {
+    const plan = subscription.plan_id
+      ? await db.get("SELECT * FROM plans WHERE id = ?", [subscription.plan_id])
+      : null;
+    const days = Math.max(1, Math.round(Number(plan?.duration_days) || 30));
+    expiresAt = addDays(now, days);
+    extended = true;
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.run("UPDATE subscriptions SET status = 'active', expires_at = ? WHERE id = ?", [
+      expiresAt,
+      subscription.id,
+    ]);
+    await tx.run(
+      `
+        UPDATE licenses
+        SET status = 'active', revoked_at = NULL, expires_at = ?
+        WHERE subscription_id = ?
+      `,
+      [expiresAt, subscription.id],
+    );
+  });
+
+  res.json({
+    ok: true,
+    active: true,
+    extended,
     expires_at: expiresAt,
     subscription: await db.get("SELECT * FROM subscriptions WHERE id = ?", [subscription.id]),
   });

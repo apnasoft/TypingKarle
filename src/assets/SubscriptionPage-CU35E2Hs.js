@@ -138,8 +138,15 @@ function proFields(expiresAt) {
   };
 }
 
-async function persistPro(userId, expiresAt) {
-  const fields = proFields(expiresAt);
+const freeFields = {
+  subscription_status: "free",
+  subscription_ends_at: null,
+  web_ends_at: null,
+  software_ends_at: null,
+  efficiency_ends_at: null,
+};
+
+async function persistPlanFields(userId, fields) {
   let result = await supabase.from("tw_users").update(fields).eq("id", userId);
   if (result.error) {
     try {
@@ -150,6 +157,14 @@ async function persistPro(userId, expiresAt) {
     result = await supabase.from("tw_users").update(fields).eq("id", userId);
   }
   if (result.error) throw new Error(result.error.message || "Could not update your plan");
+}
+
+async function persistPro(userId, expiresAt) {
+  await persistPlanFields(userId, proFields(expiresAt));
+}
+
+async function persistFree(userId) {
+  await persistPlanFields(userId, freeFields);
 }
 
 const licenseStorageKey = (userId) => `tw_billing_license_${userId}`;
@@ -604,6 +619,34 @@ function SubscriptionPage() {
       }
     };
 
+    // When an admin deactivates the subscription or revokes its license, remove Pro
+    // from the Supabase profile if the local expiry matches that billing plan/license.
+    const applyIfInactive = async (
+      u,
+      { planExpiresAt = null, licenseKey = null, allowSavedExpiry = false } = {},
+    ) => {
+      const localExp = u.subscription_ends_at ? new Date(u.subscription_ends_at).getTime() : 0;
+      const localProActive = u.subscription_status === "pro" && localExp > Date.now();
+      if (!localProActive) return false;
+      const near = (a, b) => a > 0 && b > 0 && Math.abs(a - b) <= 3000;
+      const planExp = planExpiresAt ? new Date(planExpiresAt).getTime() : 0;
+      const savedExp = saved?.expiresAt ? new Date(saved.expiresAt).getTime() : 0;
+      const samePlanExpiry = near(localExp, planExp);
+      const sameLicense =
+        Boolean(saved?.key && licenseKey && saved.key === licenseKey) &&
+        (!savedExp || near(localExp, savedExp));
+      const sameSavedExpiry = allowSavedExpiry && Boolean(saved?.key) && near(localExp, savedExp);
+      if (!samePlanExpiry && !sameLicense && !sameSavedExpiry) return false;
+      try {
+        await persistFree(u.id);
+        await refetchUserRef.current?.();
+        return true;
+      } catch {
+        /* the next visit will retry; do not break the page */
+        return false;
+      }
+    };
+
     try {
       const {
         data: { session },
@@ -638,6 +681,10 @@ function SubscriptionPage() {
       }
 
       setBilling((prev) => (prev ? { ...prev, active: false, checked: true } : prev));
+      const downgraded = await applyIfInactive(u, {
+        planExpiresAt: status.plan?.expires_at || null,
+        licenseKey: status.license?.key || null,
+      });
 
       // A saved key may belong to another email (gifted / coaching / hosted checkout).
       if (saved?.key) {
@@ -664,6 +711,7 @@ function SubscriptionPage() {
             });
             await applyIfAhead(u2, info);
           } else {
+            if (!downgraded) await applyIfInactive(u2, { allowSavedExpiry: true });
             setBilling({
               active: false,
               planName: saved.planName || null,
