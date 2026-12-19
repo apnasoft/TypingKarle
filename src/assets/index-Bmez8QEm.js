@@ -9426,7 +9426,7 @@ function Qq({ children: e }) { const t = E$(),
             B || ({ data: L, error: U } = await D()) } if (U) throw new Error(jC(U) ? "Your session timed out. Please sign in again. Your details are still here." : "Could not save right now. Please try again."); if (!L || L.length === 0) throw new Error("Could not find your profile. Please sign out and sign in again.") } return y({ ...n, ...O, profile_completed: !0 }), { success: !0 } } catch (D) { return { success: !1, error: D instanceof Error ? D.message : "Failed to update profile" } } finally { o(!1) } }, [n, y]);
   k.useEffect(() => { if (v$(n?.id && !Po() ? n.id : null), !n?.id) return;
     IH(nf), LH(nf).then(D => { D && u(n.id) }), yq().then(D => { D && N0.invalidateQueries({ queryKey: ["attempts"] }) }).finally(() => { uf() }); const O = () => { uf() }; return window.addEventListener("online", O), () => window.removeEventListener("online", O) }, [n?.id]); const x = (n?.exam_names ?? []).join("|");
-  k.useEffect(() => {!n?.id || l !== n.id || _q(n.exam_names ?? []) }, [n?.id, l, x]), k.useEffect(() => { Uy().then(By) }, []); const C = k.useCallback(() => { df(), ye.auth.signOut({ scope: "local" }), r(null), localStorage.removeItem(Kn); try { localStorage.removeItem("tw_google_pkce"); localStorage.removeItem("tw_google_pkce-code-verifier") } catch {} }, []),
+  k.useEffect(() => {!n?.id || l !== n.id || _q(n.exam_names ?? []) }, [n?.id, l, x]), k.useEffect(() => { Uy().then(By) }, []); const C = k.useCallback(() => { df(), ye.auth.signOut({ scope: "local" }), r(null), localStorage.removeItem(Kn); try { Zxq.removeItem("tw_google_pkce"); Zxq.removeItem("tw_google_pkce-code-verifier") } catch {} }, []),
     E = k.useCallback(async O => { if (!n) return { success: !1, error: "Not signed in" };
       o(!0); try { const { data: { session: D } } = await ye.auth.getSession(); if (!D) return { success: !1, error: "Session expired. Please sign in again." }; const L = await fetch("https://wlldogvyjiguqjkzlnoa.supabase.co/functions/v1/redeem-unlock-code", { method: "POST", headers: { Authorization: `Bearer ${D.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ code: O.trim().toUpperCase() }) }),
           U = await L.json().catch(() => ({})); return L.ok ? (y(n ? { ...n, has_free_month: !0, subscription_status: "trial", trial_expires_at: U.expires_at } : null), { success: !0, expires_at: U.expires_at }) : { success: !1, error: U.error ?? (L.status === 404 ? "Unlock codes are not available right now." : "Redemption failed") } } catch (D) { return { success: !1, error: D instanceof Error ? D.message : "Network error" } } finally { o(!1) } }, [n, y]),
@@ -9441,7 +9441,29 @@ function Qq({ children: e }) { const t = E$(),
 function jn() { const e = k.useContext(hM); if (!e) throw new Error("useAuth must be used inside AuthProvider"); return e }
 const Nd = new Map,
   Xq = { getItem: e => Nd.get(e) ?? null, setItem: (e, t) => { Nd.set(e, t) }, removeItem: e => { Nd.delete(e) } };
-const Zxq = { getItem: e => { try { return localStorage.getItem(e) } catch { return null } }, setItem: (e, t) => { try { localStorage.setItem(e, t) } catch {} }, removeItem: e => { try { localStorage.removeItem(e) } catch {} } };
+const ZxqMem = new Map();
+const Zxq = {
+  getItem: e => {
+    try { const v = sessionStorage.getItem(e); if (v != null) return v; } catch {}
+    try { const v = localStorage.getItem(e); if (v != null) return v; } catch {}
+    return ZxqMem.has(e) ? ZxqMem.get(e) : null;
+  },
+  setItem: (e, t) => {
+    ZxqMem.set(e, t);
+    try { sessionStorage.setItem(e, t); } catch {}
+    try { localStorage.setItem(e, t); } catch {}
+  },
+  removeItem: e => {
+    ZxqMem.delete(e);
+    try { sessionStorage.removeItem(e); } catch {}
+    try { localStorage.removeItem(e); } catch {}
+  }
+};
+function hasStoredPkceVerifier() {
+  try { if (sessionStorage.getItem("tw_google_pkce-code-verifier")) return true; } catch {}
+  try { if (localStorage.getItem("tw_google_pkce-code-verifier")) return true; } catch {}
+  return false;
+}
 let Eg = null;
 
 function IC() { return Eg || (Eg = dE("https://wlldogvyjiguqjkzlnoa.supabase.co", "sb_publishable_rI7JnCIsExUGyZ3I_Mx2fg_TKQZJD3T", { auth: { flowType: "pkce", storage: Zxq, storageKey: "tw_google_pkce", persistSession: !0, autoRefreshToken: !1, detectSessionInUrl: !1 } })), Eg }
@@ -9453,6 +9475,7 @@ function WebGoogleRedirectSignIn() {
   return IC().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo, skipBrowserRedirect: !0, queryParams: { prompt: "select_account" } } }).then(function (r) {
     var u = r && r.data && r.data.url, er = r && r.error;
     if (er || !u) { window.__twGoogleBusy = !1; return { ok: !1, message: "Could not reach Google sign-in just now. Please try again." }; }
+    if (!hasStoredPkceVerifier()) { window.__twGoogleBusy = !1; return { ok: !1, message: "Google sign-in needs browser storage. Please allow cookies and site data for this site, then try again." }; }
     window.location.assign(u);
     return new Promise(function () {});
   }).catch(function () { window.__twGoogleBusy = !1; return { ok: !1, message: "Could not reach Google sign-in just now. Please try again." }; });
@@ -9487,7 +9510,7 @@ function WC() { return typeof window < "u" && (window.__TW_WEB__ === !0 || !!win
   window.__twGoogleBusy = !0;
   try { popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Signing in...</title><style>body{font-family:system-ui,Segoe UI,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#F5F8FF;color:#0A1024}</style></head><body><main style="text-align:center"><h2 style="font-size:18px;margin:0 0 6px">TypingKarle</h2><p style="color:#4B5563;margin:0">Opening Google sign-in...</p></main></body></html>'); popup.document.close(); } catch {}
   return new Promise(function (resolve) {
-    var settled = !1, poll = null, timeout = null, bc = null, closedAt = 0;
+    var settled = !1, processing = !1, poll = null, timeout = null, bc = null, closedAt = 0;
     function cleanup() {
       window.removeEventListener("message", onMsg);
       window.removeEventListener("storage", onStorage);
@@ -9507,6 +9530,8 @@ function WC() { return typeof window < "u" && (window.__TW_WEB__ === !0 || !!win
     function cancel() { fail("Google sign-in was cancelled."); }
     window.__twGoogleCancel = cancel;
     async function complete(code) {
+      if (settled || processing) return;
+      processing = !0;
       try {
         var r = await IC().auth.exchangeCodeForSession(code);
         var sess = r && r.data && r.data.session;
@@ -9519,7 +9544,7 @@ function WC() { return typeof window < "u" && (window.__TW_WEB__ === !0 || !!win
       } catch (x) { fail("Google sign-in did not finish: " + (x && x.message ? x.message : "unknown error")); }
     }
     function handlePayload(d) {
-      if (settled || !d || d.type !== "tw-oauth-callback") return;
+      if (settled || processing || !d || d.type !== "tw-oauth-callback") return;
       if (d.code) { complete(d.code); return; }
       var er = d.error || "unknown";
       fail(er === "access_denied" ? "Google sign-in was cancelled." : "Google sign-in did not finish" + (d.errorDescription ? ": " + d.errorDescription : "."));
