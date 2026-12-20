@@ -417,12 +417,12 @@ function Ua(s) { try { return ((s ? localStorage.getItem(zs(s)) : null) ?? local
 
 function qa(s) { const [t, r] = o.useState(!0), [a, i] = o.useState(!1);
   Va(() => { r(Ua(s)) }, [s]), o.useEffect(() => { let c; const u = requestAnimationFrame(() => { c = setTimeout(() => i(!0), 0) }); return () => { cancelAnimationFrame(u), c !== void 0 && clearTimeout(c) } }, []); const l = o.useCallback(() => { r(c => { try { localStorage.setItem(zs(s), c ? "hidden" : "shown") } catch {} return !c }) }, [s]); return { showKeyboard: t, painted: a, toggleKeyboard: l } }
-const Qa = "https://www.typingwale.com/learn";
+const Qa = "https://typingkarle.vercel.app/";
 
-function Ya(s, t) { if (s === "english") return "https://www.typingwale.com/learn/english-typing"; if (s === "hindi") { if (t === "remington-gail") return "https://www.typingwale.com/learn/hindi-typing/remington-gail"; if (t === "remington-cbi") return "https://www.typingwale.com/learn/hindi-typing/remington-cbi"; if (t === "inscript") return "https://www.typingwale.com/learn/hindi-typing/mangal-inscript"; if (t === "krutidev") return "https://www.typingwale.com/learn/hindi-typing/krutidev" } if (s === "marathi") { if (t === "remington-gail") return "https://www.typingwale.com/learn/marathi-typing/remington"; if (t === "inscript") return "https://www.typingwale.com/learn/marathi-typing/mangal-inscript"; if (t === "krutidev") return "https://www.typingwale.com/learn/marathi-typing/krutidev-055" } return Qa }
-const Xa = "https://www.typingwale.com/typing-test";
+function Ya(s, t) { return Qa }
+const Xa = "https://typingkarle.vercel.app/";
 
-function Za(s, t) { if (s === "english") return "https://www.typingwale.com/typing-test/english-typing"; if (s === "hindi") { if (t === "remington-gail") return "https://www.typingwale.com/typing-test/hindi-typing/remington-gail"; if (t === "remington-cbi") return "https://www.typingwale.com/typing-test/hindi-typing/remington-cbi"; if (t === "inscript") return "https://www.typingwale.com/typing-test/hindi-typing/mangal-inscript"; if (t === "krutidev") return "https://www.typingwale.com/typing-test/hindi-typing/krutidev" } if (s === "marathi") { if (t === "remington-gail") return "https://www.typingwale.com/typing-test/marathi-typing/remington"; if (t === "inscript") return "https://www.typingwale.com/typing-test/marathi-typing/mangal-inscript"; if (t === "krutidev") return "https://www.typingwale.com/typing-test/marathi-typing/krutidev-055" } return Xa }
+function Za(s, t) { return Xa }
 const vs = { Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Space: "Space", Enter: "Enter", Backspace: "←", Tab: "Tab", ShiftLeft: "Shift", ShiftRight: "Shift", CapsLock: "Caps", ControlLeft: "Ctrl", ControlRight: "Ctrl", AltLeft: "Alt", AltRight: "AltGr" };
 
 function Ss(s) { return vs[s] ? vs[s] : s.startsWith("Key") ? s.replace("Key", "") : s.startsWith("Digit") ? s.replace("Digit", "") : s }
@@ -455,7 +455,7 @@ function ri() { const { t: s } = Gn(void 0, ni), { mode: t = "free", lessonId: r
   er(t === "special" ? `${a??""} ${r??""}` : null, gt, Zs, v); const ee = r ? parseInt(r, 10) : 1,
     Ae = fr(d);
   o.useEffect(() => { if (t === "tutor" && !r) { const n = _s(`lessons:${d}`, []),
-        f = parseInt(localStorage.getItem(`typingwale-completed-${d}`) ?? "0", 10),
+        f = parseInt(localStorage.getItem(`typingkarle-completed-${d}`) ?? "0", 10),
         m = Math.max(f, ...n, 0),
         $ = Math.min(m + 1, Ae);
       $ > 1 && _(`/practice/tutor/${$}`, { replace: !0 }) } }, [t, d]); const te = o.useMemo(() => { if (t === "special") { const n = tr(a, ee); if (n) return { title: _t(n, "exercise"), description: n.title, text: n.text, keys: n.keys } } if (t === "tutor") { const n = ur(ee, d); if (n) return { title: _t(n), description: n.title, text: n.text } } return x ? { title: x.title, description: x.topic, text: x.text } : t === "test" ? { title: "CPCT Practice Test", description: "5 minute timed test", text: "" } : { title: "TypingKarle Key Practice", description: "Learn typing one key at a time", text: "" } }, [t, ee, d, x]),

@@ -10079,7 +10079,7 @@
 
 @font-face {
   font-family: Noto Sans Devanagari;
-  src: url(../fonts/TypingWaleKrutiDevDrill.woff2)format("woff2");
+  src: url(../fonts/TypingKarleKrutiDevDrill.woff2)format("woff2");
   font-weight: 400;
   font-display: block;
   unicode-range: U+E0??
@@ -10087,7 +10087,7 @@
 
 @font-face {
   font-family: Noto Sans Devanagari;
-  src: url(../fonts/TypingWaleKrutiDevDrill.woff2)format("woff2");
+  src: url(../fonts/TypingKarleKrutiDevDrill.woff2)format("woff2");
   font-weight: 600;
   font-display: block;
   unicode-range: U+E0??
@@ -10095,7 +10095,7 @@
 
 @font-face {
   font-family: Noto Sans Devanagari;
-  src: url(../fonts/TypingWaleKrutiDevDrill.woff2)format("woff2");
+  src: url(../fonts/TypingKarleKrutiDevDrill.woff2)format("woff2");
   font-weight: 700;
   font-display: block;
   unicode-range: U+E0??
@@ -10127,7 +10127,7 @@
 
 @font-face {
   font-family: TWLegacyDeva;
-  src: url(../fonts/TypingWaleLegacyDeva.woff2)format("woff2");
+  src: url(../fonts/TypingKarleLegacyDeva.woff2)format("woff2");
   font-display: swap;
   unicode-range: U+900-97F, U+200C-200D, U+20-7E
 }

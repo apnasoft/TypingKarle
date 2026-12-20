@@ -3,7 +3,7 @@ import { a as K, j as l } from "./typing-engine-DEiMlmIA.js";
 import { b4 as ue, $ as fe, a1 as he, L as pe, b5 as le, b3 as ge, b6 as xe } from "./index-Bmez8QEm.js";
 import { S as se } from "./share-2-7gJoIgeA.js";
 import { I as re } from "./image-CWNfcL93.js";
-const we = "https://www.typingwale.com/live-typing-test";
+const we = "https://typingkarle.vercel.app/live";
 
 function Q(e, c) { return `${we}?exam=${encodeURIComponent(e)}&utm_source=live_share&utm_medium=${c}` }
 const Y = e => e == null || e === "" || !Number.isFinite(Number(e)) ? null : Number(e);
@@ -68,9 +68,9 @@ function be(e) { return `https://wa.me/?text=${encodeURIComponent(e)}` } async f
     G = 996 - z,
     ae = P + 20; if (p) { W(G - 10, ae - 10, z + 20, z + 20, 14, "#ffffff"); const t = z / p.size;
     a.fillStyle = w; for (let o = 0; o < p.size; o++)
-      for (let n = 0; n < p.size; n++) p.data[o * p.size + n] && a.fillRect(G + n * t, ae + o * t, Math.ceil(t), Math.ceil(t)) } const H = (p ? G - 30 : 984) - 96; return i("आप भी आज का Live Test free में दें", 96, P + 66, s(800, 34), w, "left", H), i("typingwale.com/live-typing-test", 96, P + 116, s(800, 30, f), d, "left", H), i(p ? "रोज़ सुबह 7 से रात 11 बजे · QR स्कैन करें" : "रोज़ सुबह 7 से रात 11 बजे", 96, P + 160, s(600, 26), k, "left", H), await new Promise((t, o) => b.toBlob(n => n ? t(n) : o(new Error("Could not make the image.")), "image/png")) }
+      for (let n = 0; n < p.size; n++) p.data[o * p.size + n] && a.fillRect(G + n * t, ae + o * t, Math.ceil(t), Math.ceil(t)) } const H = (p ? G - 30 : 984) - 96; return i("आप भी आज का Live Test free में दें", 96, P + 66, s(800, 34), w, "left", H), i("TypingKarle Live Test", 96, P + 116, s(800, 30, f), d, "left", H), i(p ? "रोज़ सुबह 7 से रात 11 बजे · QR स्कैन करें" : "रोज़ सुबह 7 से रात 11 बजे", 96, P + 160, s(600, 26), k, "left", H), await new Promise((t, o) => b.toBlob(n => n ? t(n) : o(new Error("Could not make the image.")), "image/png")) }
 
-function ie(e) { const c = r => r.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); return `typingwale-${c(e.examName)}-${c(e.dateLabel)}.png` }
+function ie(e) { const c = r => r.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); return `typingkarle-${c(e.examName)}-${c(e.dateLabel)}.png` }
 
 function Re({ result: e, onClose: c }) { const [r, b] = K.useState(null), [a, E] = K.useState(""), [N, f] = K.useState(""), C = r ? new File([r.blob], ie(e), { type: "image/png" }) : null, s = !!C && typeof navigator < "u" && !!navigator.canShare?.({ files: [C] }), U = typeof window < "u" && "ClipboardItem" in window && !!navigator.clipboard?.write;
   K.useEffect(() => { let m = "";
