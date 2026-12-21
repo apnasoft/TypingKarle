@@ -1,4 +1,4 @@
-function b() { return '"Noto Sans Devanagari", Mangal, sans-serif' }
+function b() { return '"Noto Sans Devanagari", "Noto Sans Gurmukhi", "Noto Sans Gujarati", Mangal, sans-serif' }
 
 function v(e) { return e.devanagari ? b() : 'system-ui, -apple-system, "Segoe UI", sans-serif' }
 
@@ -66,7 +66,7 @@ startxref
 `); const T = new Uint8Array(r); let h = 0; for (const f of a) T.set(f, h), h += f.length; return T }
 
 function F(e) { const i = atob(e.slice(e.indexOf(",") + 1)),
-    t = new Uint8Array(i.length); for (let n = 0; n < i.length; n++) t[n] = i.charCodeAt(n); return t } async function S(e) { if (!(typeof document > "u" || !document.fonts)) try { e.devanagari && await Promise.all(["500 30px ", "700 34px ", "800 52px ", "800 150px "].map(i => document.fonts.load(i + b(), "क्ष अ"))), await document.fonts.ready } catch {} } async function W(e) { await S(e); const i = x(e),
+    t = new Uint8Array(i.length); for (let n = 0; n < i.length; n++) t[n] = i.charCodeAt(n); return t } async function S(e) { if (!(typeof document > "u" || !document.fonts)) try { e.devanagari && await Promise.all(["500 30px ", "700 34px ", "800 52px ", "800 150px "].map(i => document.fonts.load(i + b(), "क्ष अ ੳ ਅ ક અ"))), await document.fonts.ready } catch {} } async function W(e) { await S(e); const i = x(e),
     t = F(i.toDataURL("image/jpeg", .92)),
     n = O(t, i.width, i.height); return new Blob([n], { type: "application/pdf" }) } async function P(e) { await S(e); const i = x(e); return await new Promise((t, n) => { i.toBlob(a => a ? t(a) : n(new Error("canvas.toBlob returned null")), "image/png") }) } async function j(e, i, t) { const n = await P(e),
     a = new File([n], i, { type: "image/png" }); if (typeof navigator < "u" && navigator.canShare?.({ files: [a] })) { const c = t && navigator.canShare?.({ files: [a], text: t }); try { return await navigator.share(c ? { files: [a], text: t, title: e.title } : { files: [a], title: e.title }), "shared" } catch (l) { if (l instanceof DOMException && l.name === "AbortError") return "cancelled" } } const o = URL.createObjectURL(n),

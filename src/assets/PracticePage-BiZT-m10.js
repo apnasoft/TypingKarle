@@ -25,7 +25,7 @@ const _r = [
   ],
   Dr = Bn("move-horizontal", _r);
 
-function Ar(s) { const t = s.layoutId === "english-qwerty" ? "english" : "hindi",
+function Ar(s) { const t = s.layoutId === "english-qwerty" ? "english" : s.layoutId === "punjabi-gurmukhi" ? "punjabi" : s.layoutId === "gujarati-inscript" ? "gujarati" : "hindi",
     r = s.composedTypedText.replace(/\s+/g, " ").trim(),
     a = On(s.targetText, t, s.layoutId).split(/\s+/).filter(Boolean),
     i = r ? r.split(" ") : []; let l = 0;
@@ -150,7 +150,7 @@ function ra({ text: s, boxRef: t }) { const [r, a] = o.useState([]), i = o.useMe
     b > 0 && a(h => [...h, c.slice(0, y[b])]) }, [c, l, t]), o.useEffect(() => { const u = t.current; if (!u || typeof ResizeObserver > "u") return; let y = u.clientWidth; const g = new ResizeObserver(() => { u.clientWidth !== y && (y = u.clientWidth, a([])) }); return g.observe(u), () => g.disconnect() }, [t]), e.jsxs(e.Fragment, { children: [l && r.map((u, y) => e.jsx("div", { children: u }, y)), c] }) }
 const Ps = { WebkitTextStroke: "0.8px transparent" },
   aa = { WebkitTextStrokeColor: "currentColor" },
-  Fs = "var(--font-devanagari, 'Noto Sans Devanagari'), 'Noto Sans Devanagari', 'Mangal', sans-serif",
+  Fs = "var(--font-devanagari, 'Noto Sans Devanagari'), 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', 'Noto Sans Gujarati', 'Mangal', sans-serif",
   ia = { fontFamily: Fs, ...Ps },
   oa = o.memo(function({ glyphs: t, firstIndex: r, typedCount: a, curAt: i, isCurWord: l, err: c, exam: u, showPosition: y, showErrors: g, currentRef: w }) { const S = a === t.length,
       b = u && S && g && c.includes("1"); return e.jsx("span", { ref: l ? w : void 0, "data-current-word": l || void 0, className: ve("rounded-md px-0.5 transition-colors", l && y && "bg-amber-200/80 ring-2 ring-amber-400 dark:bg-amber-500/25", u && y && S && (g ? b ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400" : "text-foreground"), u && y && !S && !l && "text-muted-foreground", u && y && l && "text-foreground font-semibold"), children: t.map((h, N) => { const E = r + N; if (u || !y) return e.jsx("span", { children: h }, E); const p = N < a,

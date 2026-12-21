@@ -49,7 +49,7 @@ function wt(s) { const t = s.score_inputs?.printed; return t ? t.keys : bt.has(s
 function me(s) { return s.marks == null ? null : s.scoring_system === "cpct" ? { value: `${Math.round(s.marks)}%`, suffix: null, label: "Score" } : { value: s.marks.toFixed(2), suffix: s.max_marks != null ? `of ${s.max_marks} marks` : null, label: "Marks" } }
 
 function E(s) { const t = Math.max(0, Math.round(s)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0") }
-const ie = { hindi: "Hindi", marathi: "Marathi", english: "English" };
+const ie = { hindi: "Hindi", marathi: "Marathi", english: "English", punjabi: "Punjabi", gujarati: "Gujarati" };
 
 function B(s) { const t = new Date(s); return t.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + ", " + t.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) }
 
@@ -135,8 +135,8 @@ function _t({ attempts: s }) { const { t, i18n: o } = te(), a = o.language === "
 const ce = 45,
   St = ["incorrectWord", "substitution"];
 
-function $t(s, t = 200) { const o = new Map; for (const a of s) { if (a.mode === "practice_mistakes") continue; const r = a.language === "hindi" ? "hindi" : "english",
-      i = a.layout_id ?? (r === "english" ? "english-qwerty" : "remington-gail"); let l = !1; for (const p of St)
+function $t(s, t = 200) { const o = new Map; for (const a of s) { if (a.mode === "practice_mistakes") continue; const r = a.language === "hindi" ? "hindi" : a.language === "marathi" ? "marathi" : a.language === "punjabi" ? "punjabi" : a.language === "gujarati" ? "gujarati" : "english",
+      i = a.layout_id ?? (r === "english" ? "english-qwerty" : r === "marathi" ? "remington-gail" : r === "punjabi" ? "punjabi-gurmukhi" : r === "gujarati" ? "gujarati-inscript" : "remington-gail"); let l = !1; for (const p of St)
       for (const d of a.mistakes?.buckets?.[p] ?? []) { const j = (d?.target ?? "").trim(); if (!j) continue; let m = o.get(i);
         m || (m = { language: r, examSlug: a.exam_slug, examName: a.exam_name, latest: a.created_at, attempts: 0, counts: new Map }, o.set(i, m)), m.counts.set(j, (m.counts.get(j) ?? 0) + 1), a.created_at > m.latest && (m.latest = a.created_at, m.examSlug = a.exam_slug, m.examName = a.exam_name), l = !0 } l && o.get(i).attempts++ } return [...o.entries()].map(([a, r]) => ({ layoutId: a, language: r.language, examSlug: r.examSlug, examName: r.examName, attempts: r.attempts, words: [...r.counts.entries()].map(([i, l]) => ({ word: i, count: l })).sort((i, l) => l.count - i.count || i.word.localeCompare(l.word)).slice(0, t) })).sort((a, r) => r.attempts - a.attempts) } async function Mt(s, t = 400) { try { const { data: o } = await s.auth.getSession(), a = o.session?.user; if (!a) return []; const r = new Date(Date.now() - ce * 864e5).toISOString(),
       { data: i, error: l } = await s.from("typing_attempts").select("created_at, exam_slug, exam_name, layout_id, language, mode, iw:mistakes->buckets->incorrectWord, sub:mistakes->buckets->substitution").eq("user_id", a.id).gte("created_at", r).not("mistakes", "is", null).order("created_at", { ascending: !1 }).limit(t); return l || !Array.isArray(i) ? [] : i.map(({ iw: p, sub: d, ...j }) => ({ ...j, mistakes: { buckets: { incorrectWord: Array.isArray(p) ? p : [], substitution: Array.isArray(d) ? d : [] } } })) } catch { return [] } }
