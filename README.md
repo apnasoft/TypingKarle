@@ -3,13 +3,12 @@
 **Hindi · English · Marathi typing practice — lessons, tests, exam mode and typing games.**
 
 <p>
-  <a href="https://sonunsuu-coder.github.io/TypingKarle/"><img alt="Live demo" src="https://img.shields.io/badge/live-demo-2ea44f?style=for-the-badge"></a>
-  <a href="https://typingkarle.netlify.app"><img alt="Netlify mirror" src="https://img.shields.io/badge/mirror-netlify-00C7B7?style=for-the-badge"></a>
+  <a href="https://typingkarle.netlify.app"><img alt="Live demo" src="https://img.shields.io/badge/live-demo-2ea44f?style=for-the-badge"></a>
   <img alt="Electron" src="https://img.shields.io/badge/desktop-Electron-47848F?style=for-the-badge">
   <img alt="React" src="https://img.shields.io/badge/UI-React%20%2B%20Vite-61DAFB?style=for-the-badge">
 </p>
 
-> **Live:** https://sonunsuu-coder.github.io/TypingKarle/ · **Desktop build** included (`electron/`)
+> **Live:** https://typingkarle.netlify.app · **Desktop build** included (`electron/`)
 
 ---
 
