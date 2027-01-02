@@ -1,0 +1,249 @@
+/* TypingKarle responsive layer.
+   Loaded after the bundled stylesheets so these rules win on ties.
+   Goal: every screen auto-fits phones (320-430), tablets, laptops, desktops and ultrawide. */
+
+/* ---------- Guest login hint: don't cover page content on phones ---------- */
+@media (max-width: 639px) {
+  .tk-login-hint {
+    position: fixed;
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    margin-top: 0;
+    z-index: 60;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+  .tk-login-hint-arrow { display: none; }
+}
+
+/* ---------- App header on small screens ---------- */
+@media (max-width: 639px) {
+  .tk-app-header { padding-left: 10px; padding-right: 10px; gap: 6px; }
+}
+
+/* ---------- Daily Passage banner ---------- */
+@media (max-width: 639px) {
+  .tk-daily-banner { padding: 12px; }
+  .tk-daily-banner-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .tk-daily-banner-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ---------- Language dashboard ---------- */
+.tk-lang-dash { min-width: 0; }
+.tk-lang-grid {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tk-lang-grid > * { min-width: 0; max-width: 100%; }
+.tk-lang-head { min-width: 0; }
+.tk-lang-head > div:last-child { min-width: 0; }
+.tk-lang-tabs { flex-wrap: wrap; row-gap: 8px; min-width: 0; }
+.tk-lang-tab-btns { flex-wrap: wrap; min-width: 0; }
+.tk-lang-tab-btns > button {
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+.tk-lang-card-title { height: auto; min-height: 2.5rem; }
+.tk-lang-card-desc { height: auto; min-height: 2rem; }
+.tk-lang-cards {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .tk-lang-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .tk-lang-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .tk-lang-dash { padding: 16px; }
+  .tk-lang-head h1 { font-size: 1.35rem; line-height: 1.25; }
+}
+
+/* ---------- Exam flow (tw-flow.m mobile dock + top bar) ---------- */
+@media (max-width: 767px) {
+  .tw-flow.m .m-dock { padding: 0 10px; gap: 6px; }
+  .tw-flow.m .m-strip { flex: 1 1 auto; min-width: 0; gap: 6px; overflow: hidden; }
+  .tw-flow.m .m-title { max-width: none; flex: 1 1 auto; }
+  .tw-flow.m .m-free { display: none; }
+  .tw-flow.m .m-dock .wwrap { display: none; }
+  .tw-flow.m .m-div { display: none; }
+  .tw-flow.m .m-items {
+    flex: 0 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .tw-flow.m .m-items::-webkit-scrollbar { display: none; }
+  .tw-flow.m .m-item { flex: 0 0 auto; padding: 0 6px; min-width: 40px; }
+  .tw-flow.m .m-bar { padding: 0 10px; gap: 8px; }
+  .tw-flow.m .m-exam { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  .tw-flow.m .m-exam b,
+  .tw-flow.m .m-exam span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tw-flow.m .m-exam b { font-size: 13px; line-height: 1.2; }
+  .tw-flow.m .m-exam span { font-size: 11px; line-height: 1.2; }
+  .tw-flow.m .m-timer { flex: none; }
+  .tw-flow.m .m-submit { flex: none; padding-left: 14px; padding-right: 14px; }
+}
+
+/* ---------- TCS / exam paper page ---------- */
+@media (max-width: 899px) {
+  .tk-exam-root .tk-exam-body { position: relative; }
+  .tk-exam-root .tk-exam-aside {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+  }
+  .tk-exam-root .tk-exam-toggle { z-index: 40; }
+  .tk-exam-root .tk-exam-content {
+    margin-left: 0 !important;
+    max-width: 100% !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .tk-exam-root .tk-exam-main > div[style*="min-height"] {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  .tk-exam-root .tk-exam-main > div[style*="min-height"] span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Test Mode page ---------- */
+@media (max-width: 1023px) {
+  .tk-test-page {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .tk-test-page .tk-test-header-inner {
+    height: auto;
+    min-height: 3.5rem;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tk-test-page .tk-test-head-left { flex: 1 1 auto; min-width: 0; gap: 6px; }
+  .tk-test-page .tk-test-head-left > div { min-width: 0; }
+  .tk-test-page .tk-test-head-left h1 {
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tk-test-page .tk-test-head-right {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  .tk-test-page .tk-test-passage-select {
+    flex: 1 1 150px;
+    width: auto !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tk-test-page .tk-test-main { flex-direction: column; overflow: visible; }
+  .tk-test-page .tk-test-left {
+    flex: none;
+    padding: 12px;
+    overflow: visible;
+    gap: 12px;
+  }
+  .tk-test-page .tk-test-passage {
+    flex: none;
+    height: 38vh;
+    height: 38dvh;
+    min-height: 190px;
+    margin-bottom: 0;
+  }
+  .tk-test-page .tk-test-typed {
+    flex: none;
+    height: 26vh;
+    height: 26dvh;
+    min-height: 130px;
+  }
+  .tk-test-page .tk-test-side {
+    width: 100%;
+    flex: none;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: 16px;
+    overflow: visible;
+  }
+}
+
+/* ---------- Practice / Tutor page ---------- */
+@media (max-width: 1023px) {
+  .tk-practice-page .tk-practice-header-inner {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .tk-practice-page .tk-practice-head-left { min-width: 0; flex: 1 1 100%; }
+  .tk-practice-page .tk-practice-tools {
+    flex: 1 1 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .tk-practice-page .tk-practice-tools::-webkit-scrollbar { display: none; }
+  .tk-practice-page .tk-practice-tools > * { flex: none; }
+  .tk-practice-page .tk-practice-main {
+    padding: 10px 12px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    gap: 8px;
+  }
+  .tk-practice-page .tk-practice-main > .grid.grid-cols-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .tk-practice-page .tk-practice-main > .grid.grid-cols-5 > :first-child { grid-column: 1 / -1; }
+}
+
+/* ---------- Generic safety: long words/tables never widen the page ---------- */
+@media (max-width: 767px) {
+  .tk-daily-banner, .tk-lang-dash, .tk-lang-grid, .tk-lang-cards > * { min-width: 0; max-width: 100%; }
+}

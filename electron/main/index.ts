@@ -252,7 +252,7 @@ function createWindow() {
       }
     })();
     const connectSrc = IS_EXAM_CLIENT ? `connect-src 'self' https: ${govOrigin}`.trim() : "connect-src 'self' https: wss://api.typingwale.com wss://*.supabase.co";
-    const imgSrc = IS_EXAM_CLIENT ? "img-src 'self' data:" : "img-src 'self' data: blob: https://api.typingwale.com https://knxiwryqhpezmnofdnnd.supabase.co https://lh3.googleusercontent.com";
+    const imgSrc = IS_EXAM_CLIENT ? "img-src 'self' data:" : "img-src 'self' data: blob: https://api.typingwale.com https://knxiwryqhpezmnofdnnd.supabase.co https://wlldogvyjiguqjkzlnoa.supabase.co https://lh3.googleusercontent.com";
     import_electron15.session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
       callback({
         responseHeaders: {

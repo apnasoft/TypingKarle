@@ -6,6 +6,13 @@ node_modules/
 dist/
 dist-electron/
 dist.shipped/
+release/
+
+# android build output / signing keys (generated locally)
+android/build/
+android/keystore/
+android/local.properties
+android/.gradle/
 
 # local run data / logs
 .run-data*/

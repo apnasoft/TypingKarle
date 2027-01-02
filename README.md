@@ -33,6 +33,8 @@
   - live Devanagari buffer, backspace, auto-match, pre-base `ि` normalisation
 - **Feedback dialog** with support contact + screenshot attachment.
 - **Web + Desktop** from one codebase — the same renderer runs in the browser (via a small `electronAPI` shim) and inside Electron.
+- **Android app** (`android/`) — lightweight WebView shell around the same web build, with offline-bundled assets, Google sign-in popup support and adaptive icons.
+- **Responsive everywhere** — the layout auto-fits phones (320 px+), tablets, laptops, desktops and ultrawide screens (`src/public/css/responsive-fixes.css`, `src/public/js/tk-responsive.js`).
 
 ## Quick start
 
@@ -63,6 +65,23 @@ Build output:
 > On Windows, if `ELECTRON_RUN_AS_NODE=1` is set in the environment, Electron runs as plain Node and
 > fails with `Cannot find module 'electron'`. Clear it before launching.
 
+**Windows installer / portable exe**
+
+```powershell
+npm run dist:win       # build renderer + electron, then NSIS installer + portable exe in release/
+npm run pack:win       # unpacked app only: release/win-unpacked/TypingKarle.exe
+```
+
+**Android APK** (needs JDK 17+ and Android SDK build-tools + a platform; no Gradle required)
+
+```powershell
+npm run build:android  # build renderer, then package release/TypingKarle-Android-<version>.apk
+npm run android:apk    # repackage the APK from an existing dist/
+```
+
+See [`android/README.md`](android/README.md) for signing keys (generated locally in
+`android/keystore/`, gitignored) and how the WebView app works.
+
 ## Project structure
 
 ```
@@ -74,8 +93,10 @@ electron/
 src/
   index.html       renderer entry
   assets/          app modules (React, routes, lessons, passages)
-  public/          css/, fonts/, sounds/, games/
-scripts/           esbuild bundle script
+  public/          css/, fonts/, sounds/, games/ (+ responsive-fixes.css, tk-responsive.js, electron-shim.js)
+android/
+  app/src/main/    WebView shell: MainActivity.java, AndroidManifest.xml, icons/splash
+scripts/           esbuild bundle, build-android.mjs (APK builder), fix-recovered-mapdeps.mjs
 docs/              built site for GitHub Pages (+ screenshots, recovery notes)
 ```
 

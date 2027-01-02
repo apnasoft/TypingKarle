@@ -10,7 +10,57 @@
     "build:electron": "node scripts/build-electron.mjs",
     "build:renderer": "vite build && node scripts/fix-recovered-mapdeps.mjs",
     "start": "electron .",
-    "dev:renderer": "vite"
+    "dev:renderer": "vite",
+    "dist:win": "npm run build && electron-builder --win nsis portable --x64",
+    "pack:win": "npm run build && electron-builder --win dir --x64",
+    "build:android": "npm run build:renderer && node scripts/build-android.mjs",
+    "android:apk": "node scripts/build-android.mjs"
+  },
+  "build": {
+    "appId": "com.typingkarle.desktop",
+    "productName": "TypingKarle",
+    "copyright": "TypingKarle",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/koffi/**",
+      "node_modules/@koromix/**"
+    ],
+    "extraMetadata": {
+      "main": "dist-electron/main.js"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "TypingKarle",
+      "artifactName": "TypingKarle-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TypingKarle-Portable-${version}.${ext}"
+    }
   },
   "dependencies": {
     "dotenv": "^16.4.5",
@@ -21,6 +71,7 @@
   },
   "devDependencies": {
     "electron": "41.1.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "vite": "^7.1.12"
   }
